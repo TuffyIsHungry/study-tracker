@@ -5,7 +5,7 @@
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -48,6 +48,7 @@ const BADGES = [
 
 const ICONS = {
   down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l12-7.2a1 1 0 0 0 0-1.72l-12-7.2A1 1 0 0 0 7 4.8z"/></svg>',
   checkRing: '<svg class="check-ring" viewBox="0 0 48 48" fill="none" stroke="#2A1A00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18" stroke-opacity=".35"/><path d="M16 24.5l5.5 5.5L32.5 18"/></svg>',
 };
 function flameSvg(lit, size = 1) {
@@ -108,6 +109,39 @@ function relDay(key, long = false) {
   if (key === t) return 'Today';
   if (key === addDays(t, -1)) return 'Yesterday';
   return long ? fmtDayLong(key) : fmtDayShort(key);
+}
+function timeOfDay() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'morning';
+  if (h >= 12 && h < 18) return 'afternoon';
+  if (h >= 18 && h < 23) return 'evening';
+  return 'night';
+}
+function greeting() {
+  return {
+    morning: ['Good morning', '☀️'],
+    afternoon: ['Good afternoon', '👋'],
+    evening: ['Good evening', '🌆'],
+    night: ['Late night', '🌙'],
+  }[timeOfDay()];
+}
+// Small progress ring for one day (week strip, history)
+function dayRingSvg(key, sec, { size = 40, r = 15, w = 5, check = false } = {}) {
+  const C = 2 * Math.PI * r;
+  const c = size / 2;
+  const goal = dayGoal(key);
+  const pct = Math.min(1, sec / ringScale(key));
+  const done = goal > 0 && sec >= goal * 60;
+  return `<svg viewBox="0 0 ${size} ${size}" aria-hidden="true">
+    <circle class="t" cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${w}"/>
+    ${pct > 0 ? `<circle class="p" cx="${c}" cy="${c}" r="${r}" fill="none" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${(pct * C).toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${c} ${c})"/>` : ''}
+    ${check && done ? `<path class="ck" d="M${c - 5.5} ${c + 0.5}l3.5 3.5 7-7.5"/>` : ''}
+  </svg>`;
+}
+function rollText(el, prev, next) {
+  if (!el || !prev || prev === next || reducedMotion()) return;
+  el.innerHTML = [...next].map((ch, i) => `<span class="d${prev[i] !== ch ? ' roll' : ''}" style="display:inline-block">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('');
+  el.classList.add('clock');
 }
 function hashStr(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); }
 
@@ -193,6 +227,7 @@ const ui = {
   editColor: null,
   renderedTab: null,
   enterTimer: null,
+  prevRingText: null,
 };
 
 /* ---------------- Courses ---------------- */
@@ -1041,35 +1076,55 @@ function renderToday() {
     const courses = activeCourses();
     const cid = defaultCourseId();
     const mode = state.settings.lastMode;
-    start = courses.length ? `<section class="start">
+    const cur = courseOf(cid || '');
+    start = courses.length ? `<section class="start" style="--c:${cur.color}">
       <h2>Start studying</h2>
       <div class="chips" role="radiogroup" aria-label="Course">
-        ${courses.map((c) => `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}"><i class="dot"></i>${esc(c.name)}</button>`).join('')}
+        ${courses.map((c) => {
+          const t = day.byCourse[c.id]?.sec || 0;
+          return `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}"><i class="dot"></i>${esc(c.name)}${t >= 60 ? `<span class="chip-t">${fmtDur(t)}</span>` : ''}</button>`;
+        }).join('')}
       </div>
       ${segmented([['free', 'Free timer'], ['pomodoro', 'Pomodoro 🍅']], mode, 'pick-mode', 'mode')}
       <p class="mode-note">${modeNote(mode)}</p>
-      <button class="btn primary" data-action="start">Start session</button>
+      <button class="btn go" data-action="start">${ICONS.play}<span class="go-label">Start ${esc(cur.name)}</span></button>
     </section>` : `<section class="start"><h2>Start studying</h2><div class="list"><p class="empty">Add a course in Settings to start your first session.</p></div></section>`;
   }
 
   const todaySessions = state.sessions.filter((s) => dateKey(s.start) === today).sort((a, b) => b.start - a.start);
   const flameSize = 1 + Math.min(prog.streak, 30) / 60;
 
+  const [greet, greetEmoji] = greeting();
+  const monday = addDays(today, -weekdayIdx(today));
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const k = addDays(monday, i);
+    const sec = totals.get(k)?.total || 0;
+    const cls = ['wd'];
+    if (k === today) cls.push('today');
+    if (k > today) cls.push('future');
+    if (dayGoal(k) === 0) cls.push('rest');
+    if (dayGoal(k) > 0 && sec >= dayGoal(k) * 60) cls.push('done');
+    return `<button class="${cls.join(' ')}" style="--i:${i}" data-action="open-day" data-key="${k}" aria-label="${fmtDayLong(k)}: ${fmtDur(sec)}">
+      <span class="wd-l">${WD_SHORT[i][0]}</span>${dayRingSvg(k, k > today ? 0 : sec, { check: true })}
+    </button>`;
+  }).join('');
   return `
     <header class="top">
-      <div><div class="date">${fmtDayLong(today)}</div><h1>Today</h1></div>
+      <div class="date">${fmtDayLong(today)}</div>
       <button class="lv-chip" data-action="tab" data-tab="stats" aria-label="Level ${L.level}, open stats">
         <span class="lv-mini">${miniRing(L.pct)}<b>${L.level}</b></span>
         <span class="lv-text"><b>${L.title}</b><small>${fmtNum(L.need - L.into)} XP to go</small></span>
       </button>
     </header>
+    <h1 class="greet">${greet}<span class="e">${greetEmoji}</span></h1>
     ${install}
+    <div class="week-strip glass" aria-label="This week">${week}</div>
     <button class="ring-wrap" data-action="edit-goal" aria-label="Studied ${fmtDur(day.total)} today. Change today's goal">
       ${ringSvg(day, ringScale(today), { id: 'today', live: running })}
       <span class="ring-center">
         <span class="ring-big" data-count="${Math.floor(day.total)}" data-fmt="dur">${fmtDur(day.total)}</span>
         <span class="ring-sub${reached ? ' reached' : ''}">${sub}</span>
-        <span class="ring-hint">Tap to change today’s goal</span>
+        ${state.goalHintSeen ? '' : '<span class="ring-hint">Tap to change today\u2019s goal</span>'}
       </span>
     </button>
     <div class="legend">${legend}</div>
@@ -1085,7 +1140,7 @@ function renderToday() {
     ${start}
     <section class="group">
       <h2>Today’s sessions</h2>
-      <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : '<p class="empty">Nothing yet. Your first session will show up here.</p>'}</div>
+      <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : '<p class="empty"><span class="e">📖</span>Nothing yet. Your first session will show up here.</p>'}</div>
       <button class="text-btn" data-action="add-session">Add a session by hand</button>
     </section>`;
 }
@@ -1246,8 +1301,8 @@ function renderStats() {
       </div>
     </section>
     <div class="duo">
-      <div class="stat"><b><span data-count="${prog.streak}">${prog.streak}</span><span class="e">🔥</span></b><span>Day streak</span></div>
-      <div class="stat"><b><span data-count="${prog.best}">${prog.best}</span><span class="e">🏆</span></b><span>Best streak</span></div>
+      <div class="stat fire"><b><span data-count="${prog.streak}">${prog.streak}</span><span class="e">🔥</span></b><span>Day streak</span></div>
+      <div class="stat trophy"><b><span data-count="${prog.best}">${prog.best}</span><span class="e">🏆</span></b><span>Best streak</span></div>
     </div>
     <section class="group">
       <h2>Last 6 months</h2>
@@ -1292,7 +1347,7 @@ function renderHistory() {
     const goal = dayGoal(k);
     const reached = goal > 0 && total >= goal * 60;
     body += `<section class="day-group">
-      <div class="day-head"><h3>${relDay(k)}</h3><span class="${reached ? 'ok' : ''}">${fmtDur(total)}${goal > 0 ? ` / ${fmtDur(goal * 60)}` : ''}${reached ? ' ✓' : ''}</span></div>
+      <div class="day-head"><h3><span class="day-ring">${dayRingSvg(k, total, { size: 20, r: 7.5, w: 3 })}</span>${relDay(k)}</h3><span class="${reached ? 'ok' : ''}">${fmtDur(total)}${goal > 0 ? ` / ${fmtDur(goal * 60)}` : ''}${reached ? ' ✓' : ''}</span></div>
       <div class="list">${list.map((s) => sessionRow(s, n++)).join('')}</div>
     </section>`;
   }
@@ -1709,6 +1764,11 @@ function renderView({ animate = false, dir = 0 } = {}) {
   const newHm = $('.heatmap-scroll');
   if (newHm) newHm.scrollLeft = prevScroll ?? newHm.scrollWidth;
   if (state.timer) $$('[data-live="clock"]', view).forEach((e) => setClock(e, timerDisplay(state.timer, Date.now()).clock));
+  const big = $('.ring-big', view);
+  if (big) {
+    if (!animate && sameTab) rollText(big, ui.prevRingText, big.textContent);
+    ui.prevRingText = big.textContent;
+  }
 
   if (animate && !reducedMotion()) {
     void view.offsetWidth;
@@ -1738,7 +1798,53 @@ function renderAll(opts) {
 }
 
 function applyLook() {
-  document.body.classList.toggle('calm', !state.settings.fancyBg);
+  const b = document.body;
+  b.classList.toggle('calm', !state.settings.fancyBg);
+  const tod = `tod-${timeOfDay()}`;
+  if (!b.classList.contains(tod)) {
+    b.classList.remove('tod-morning', 'tod-afternoon', 'tod-evening', 'tod-night');
+    b.classList.add(tod);
+  }
+}
+
+/* Swipe down to close: bottom sheet and timer screen */
+function enableSwipeDown(el, onClose) {
+  let startY = 0, startX = 0, dy = 0, startT = 0, active = false, decided = false;
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || el.scrollTop > 0) return;
+    if (e.target.closest('input, select, textarea, .heatmap-scroll, .chips, .stepper')) return;
+    startY = e.touches[0].clientY;
+    startX = e.touches[0].clientX;
+    startT = performance.now();
+    dy = 0;
+    active = true;
+    decided = false;
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (!active) return;
+    const y = e.touches[0].clientY - startY;
+    const x = e.touches[0].clientX - startX;
+    if (!decided) {
+      if (Math.abs(y) < 8 && Math.abs(x) < 8) return;
+      decided = true;
+      if (y <= 0 || Math.abs(x) > Math.abs(y)) { active = false; return; }
+      el.classList.add('dragging');
+    }
+    dy = Math.max(0, y);
+    el.style.transform = `translateY(${dy}px)`;
+    e.preventDefault();
+  }, { passive: false });
+  const end = () => {
+    if (!active) return;
+    active = false;
+    if (!decided) return;
+    const v = dy / Math.max(1, performance.now() - startT);
+    el.classList.remove('dragging');
+    el.style.transform = '';
+    if (dy > 120 || (dy > 40 && v > 0.6)) { haptic(); onClose(); }
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
 }
 
 /* ---------------- Actions ---------------- */
@@ -1750,7 +1856,7 @@ function setByPath(obj, path, val) {
   o[parts[parts.length - 1]] = val;
 }
 
-const HAPTIC_ACTIONS = new Set(['tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle', 'select-day', 'period', 'celebrate-next', 'timer-open', 'timer-minimize', 'pick-color', 'badge']);
+const HAPTIC_ACTIONS = new Set(['open-day', 'tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle', 'select-day', 'period', 'celebrate-next', 'timer-open', 'timer-minimize', 'pick-color', 'badge']);
 
 const actions = {
   tab(el) {
@@ -1770,6 +1876,21 @@ const actions = {
     state.settings.lastCourse = el.dataset.id;
     save();
     $$('.chip').forEach((c) => { const on = c === el; c.classList.toggle('sel', on); c.setAttribute('aria-checked', String(on)); });
+    el.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    const c = courseOf(el.dataset.id);
+    const section = el.closest('.start');
+    if (section) section.style.setProperty('--c', c.color);
+    const label = $('.go-label');
+    if (label) label.textContent = `Start ${c.name}`;
+  },
+  'open-day'(el) {
+    ui.tab = 'stats';
+    ui.selectedDay = el.dataset.key;
+    window.scrollTo(0, 0);
+    renderView({ animate: true, dir: 1 });
+    renderTabbar();
+    renderTimer();
+    setTimeout(() => $('.day-detail')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }), 450);
   },
   'pick-mode'(el) {
     state.settings.lastMode = el.dataset.mode;
@@ -1798,6 +1919,7 @@ const actions = {
     const v = Number($('#sheet .stepper[data-field="goal"]').dataset.value);
     if (v === weekdayGoal(today)) delete state.overrides[today];
     else state.overrides[today] = v;
+    state.goalHintSeen = true;
     afterGoalChange();
     save();
     closeSheet();
@@ -1919,6 +2041,7 @@ const actions = {
 /* ---------------- Clock tick ---------------- */
 
 function tick() {
+  applyLook();
   const today = todayKey();
   if (today !== ui.lastDay) {
     ui.lastDay = today;
@@ -1959,6 +2082,8 @@ function init() {
     }
   });
   $('#import-file').addEventListener('change', onImportFile);
+  enableSwipeDown($('#sheet'), closeSheet);
+  enableSwipeDown($('#timer-sheet'), () => { ui.timerOpen = false; renderTimer(); renderView(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') tick();
     updateWakeLock();

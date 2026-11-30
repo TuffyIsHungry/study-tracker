@@ -51,13 +51,17 @@ body.locked { overflow: hidden; }
 
 .aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: var(--ink); }
 .aurora i { position: absolute; width: 80vmax; height: 80vmax; border-radius: 50%; will-change: transform; }
-.aurora .b1 { top: -45vmax; left: -25vmax; background: radial-gradient(circle, rgba(255, 170, 70, 0.30), transparent 62%); animation: drift1 24s ease-in-out infinite alternate; }
-.aurora .b2 { top: 15vh; right: -50vmax; background: radial-gradient(circle, rgba(98, 140, 255, 0.24), transparent 62%); animation: drift2 30s ease-in-out infinite alternate; }
-.aurora .b3 { bottom: -55vmax; left: -20vmax; background: radial-gradient(circle, rgba(176, 124, 255, 0.22), transparent 62%); animation: drift3 36s ease-in-out infinite alternate; }
+.aurora .b1 { top: -45vmax; left: -25vmax; background: radial-gradient(circle, var(--a1), transparent 62%); animation: drift1 24s ease-in-out infinite alternate; }
+.aurora .b2 { top: 15vh; right: -50vmax; background: radial-gradient(circle, var(--a2), transparent 62%); animation: drift2 30s ease-in-out infinite alternate; }
+.aurora .b3 { bottom: -55vmax; left: -20vmax; background: radial-gradient(circle, var(--a3), transparent 62%); animation: drift3 36s ease-in-out infinite alternate; }
 @keyframes drift1 { to { transform: translate(22vmax, 14vmax) scale(1.15); } }
 @keyframes drift2 { to { transform: translate(-24vmax, 18vmax) scale(0.9); } }
 @keyframes drift3 { to { transform: translate(20vmax, -22vmax) scale(1.2); } }
 body.calm .aurora i { animation: none; }
+body { --a1: rgba(255, 170, 70, 0.30); --a2: rgba(98, 140, 255, 0.24); --a3: rgba(176, 124, 255, 0.22); }
+body.tod-morning { --a1: rgba(255, 150, 120, 0.32); --a2: rgba(255, 205, 120, 0.22); --a3: rgba(120, 190, 255, 0.22); }
+body.tod-afternoon { --a1: rgba(255, 195, 90, 0.26); --a2: rgba(70, 200, 230, 0.22); --a3: rgba(110, 150, 255, 0.24); }
+body.tod-night { --a1: rgba(150, 110, 255, 0.26); --a2: rgba(60, 100, 220, 0.26); --a3: rgba(255, 140, 80, 0.12); }
 
 /* ---------- Base ---------- */
 
@@ -103,7 +107,10 @@ h3 { font-size: 16px; font-weight: 600; }
 
 /* ---------- Today ---------- */
 
-.top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.greet { margin-top: 6px; font-size: 32px; }
+.greet .e { display: inline-block; margin-left: 6px; animation: wave 2.4s ease-in-out 1s 2; transform-origin: 70% 70%; }
+@keyframes wave { 0%, 60%, 100% { transform: none; } 10%, 30% { transform: rotate(14deg); } 20%, 40% { transform: rotate(-8deg); } }
 .date { color: var(--muted); font-size: 15px; font-weight: 500; }
 
 .lv-chip { display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 5px; border-radius: 999px; flex: none; }
@@ -209,7 +216,7 @@ h3 { font-size: 16px; font-weight: 600; }
 .btn { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px 18px; border-radius: 18px; font-size: 17px; font-weight: 650; }
 .btn:active { transform: scale(0.97); }
 .btn.primary { background: linear-gradient(180deg, #FFCB72, var(--lamp) 60%, #FFA53D); color: #2A1A00; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 28px -12px rgba(255, 150, 50, 0.85); }
-.btn.primary::after {
+.btn.primary::after, .btn.go::after {
   content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
   transform: skewX(-20deg);
@@ -582,6 +589,56 @@ h3 { font-size: 16px; font-weight: 600; }
 .confetti-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 90; }
 
 .version { text-align: center; color: var(--dim); font-size: 13px; margin-top: 10px; }
+
+
+/* ---------- v1.2 additions ---------- */
+
+/* Week rings */
+.week-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 16px 0 0; padding: 10px 6px 8px; border-radius: 22px; }
+.wd { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 2px; border-radius: 14px; }
+.wd.today { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+.wd-l { font-size: 12px; font-weight: 700; color: var(--muted); }
+.wd.today .wd-l { color: var(--lamp); }
+.wd svg { width: 32px; height: 32px; overflow: visible; }
+.wd .t { stroke: rgba(238, 241, 250, 0.1); }
+.wd.rest .t { stroke-dasharray: 2.5 4; }
+.wd .p { stroke: var(--lamp); }
+.wd.done .p { filter: drop-shadow(0 0 4px rgba(255, 181, 71, 0.75)); }
+.wd .ck { fill: none; stroke: var(--lamp); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.wd .moon { font-size: 11px; }
+.wd.future { opacity: 0.4; }
+#view.enter .wd { animation: pop-in 0.5s var(--spring) both; animation-delay: calc(var(--i, 0) * 45ms); }
+#view.enter .wd .p { animation: wd-draw 1s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 70ms + 250ms); }
+#view.enter .wd .ck { animation: pop-in 0.5s var(--spring) both; animation-delay: calc(var(--i, 0) * 70ms + 900ms); transform-box: fill-box; transform-origin: center; }
+@keyframes wd-draw { from { stroke-dasharray: 0 95; } }
+
+/* Course-coloured Start button */
+.btn.go {
+  color: #0B1022;
+  background-color: var(--c, var(--lamp));
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 65%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 14px 30px -12px var(--c, var(--lamp));
+  transition: background-color 0.45s, box-shadow 0.45s, transform 0.25s var(--spring);
+}
+.btn.go svg { width: 16px; height: 16px; fill: currentColor; }
+.go-label { transition: opacity 0.2s; }
+.chip-t { font-size: 12.5px; color: var(--dim); font-weight: 650; font-variant-numeric: tabular-nums; }
+.chip.sel .chip-t { color: color-mix(in srgb, var(--c) 65%, white); }
+
+/* Tinted stat cards */
+.stat.fire { background: linear-gradient(160deg, rgba(255, 130, 50, 0.2), rgba(255, 255, 255, 0.03)); }
+.stat.trophy { background: linear-gradient(160deg, rgba(184, 140, 255, 0.2), rgba(255, 255, 255, 0.03)); }
+
+/* Mini day ring in History */
+.day-head h3 { display: flex; align-items: center; gap: 8px; }
+.day-ring { width: 20px; height: 20px; overflow: visible; }
+.day-ring .t { stroke: rgba(238, 241, 250, 0.12); }
+.day-ring .p { stroke: var(--lamp); }
+
+.empty .e { display: block; font-size: 30px; margin-bottom: 4px; }
+
+/* Being dragged down */
+.dragging { transition: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
