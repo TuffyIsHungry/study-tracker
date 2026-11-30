@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="StudyQuest">
+  <meta name="theme-color" content="#10162B">
+  <title>StudyQuest</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="view"></main>
+
+  <button id="mini-timer" data-action="timer-open" hidden aria-label="Open timer"></button>
+
+  <nav id="tabbar" aria-label="Sections">
+    <button data-action="tab" data-tab="today" aria-label="Today">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-opacity=".35"/><path d="M12 4a8 8 0 1 1-8 8"/></svg>
+      <span>Today</span>
+    </button>
+    <button data-action="tab" data-tab="stats" aria-label="Stats">
+      <svg viewBox="0 0 24 24"><path d="M5 20v-8M12 20V5M19 20v-5"/></svg>
+      <span>Stats</span>
+    </button>
+    <button data-action="tab" data-tab="history" aria-label="History">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <span>History</span>
+    </button>
+    <button data-action="tab" data-tab="settings" aria-label="Settings">
+      <svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h3M13 17h7"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/></svg>
+      <span>Settings</span>
+    </button>
+  </nav>
+
+  <section id="timer-sheet" aria-hidden="true" aria-label="Study timer"></section>
+
+  <div id="backdrop" data-action="close-sheet"></div>
+  <section id="sheet" role="dialog" aria-modal="true"></section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept="application/json,.json" hidden>
+
+  <script src="app.js"></script>
+</body>
+</html>
