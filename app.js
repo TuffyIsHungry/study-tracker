@@ -5,7 +5,7 @@
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.4.0';
+const APP_VERSION = '1.5.0';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -176,6 +176,7 @@ const PRESETS = [
   { id: 'arctic', name: 'Arctic', accent: 'blue', bg: 'arctic' },
   { id: 'sunset', name: 'Sunset', accent: 'coral', bg: 'sunset' },
 ];
+const TEXT_SIZES = { small: 1, default: 1.08, large: 1.16, xl: 1.25 };
 const FONTS = [
   { id: 'rounded', name: 'Rounded', css: "ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
   { id: 'system', name: 'Classic', css: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
@@ -217,6 +218,11 @@ const BADGES = [
 ];
 
 const CHANGELOG = [
+  { v: '1.5.0', items: [
+    { icon: 'play', c: '#E09A1C', t: 'Start from anywhere', d: 'The new button in the middle of the tab bar starts a session in two taps. While you study, it shows the live time.' },
+    { icon: 'zap', c: '#4F7BFF', t: 'One-tap courses', d: 'On Today, tap a course to start studying it right away.' },
+    { icon: 'type', c: '#22B47B', t: 'Bigger text', d: 'Text is a little larger, and Settings, then Appearance, has four text sizes.' },
+  ] },
   { v: '1.4.0', items: [
     { icon: 'integral', c: '#4F7BFF', t: 'Course symbols', d: 'Pick a symbol for each course. It shows everywhere: chips, timer, History, Stats.' },
     { icon: 'target', c: '#E09A1C', t: 'Glowing gradient rings', d: 'Each course fades between two shades with a soft glow.' },
@@ -351,6 +357,7 @@ function defaultState() {
       bgEffect: 'aurora',
       ringStyle: 'courses',
       celebrations: 'full',
+      textSize: 'default',
       lastCourse: 'analysis',
       lastMode: 'free',
     },
@@ -950,6 +957,7 @@ function applyLook() {
     '--lamp': acc.c, '--lamp-soft': acc.soft, '--lamp-hot': acc.hot, '--on-accent': acc.on,
     '--ink': bg.ink, '--ink-raised': bg.raised, '--ink-high': bg.high,
     '--a1': a1, '--a2': a2, '--a3': a3, '--font': font.css,
+    '--ts': String(TEXT_SIZES[s.textSize] || TEXT_SIZES.default),
   };
   for (const [k, v] of Object.entries(vars)) if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v);
   document.body.classList.toggle('calm', s.bgEffect === 'still');
@@ -1528,6 +1536,36 @@ function modeDetail(mode) {
     : 'Counts up until you finish. Pause whenever you need.'}</p>`;
 }
 
+// One tap on a tile starts that course with the selected timer mode
+function courseTilesHtml(day) {
+  const last = defaultCourseId();
+  return `<div class="ctiles">${activeCourses().map((c, i) => {
+    const s = day.byCourse[c.id]?.sec || 0;
+    const sub = s >= 60 ? `${fmtDur(s)} today` : c.id === last ? 'Last used' : 'Tap to start';
+    return `<button class="ctile${c.id === last ? ' last' : ''}" style="--c:${c.color};--i:${i}" data-action="quick-start" data-id="${c.id}" aria-label="Start ${esc(c.name)}">
+      <span class="ct-icon">${courseIcon(c, 'tile')}<span class="ct-play">${icon('play')}</span></span>
+      <span class="ct-text"><b>${esc(c.name)}</b><small>${sub}</small></span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+function openQuickStart() {
+  const day = buildDayTotals().get(todayKey()) || emptyDay();
+  const mode = state.settings.lastMode;
+  if (!activeCourses().length) {
+    openSheet(`<h2>Start a session</h2><div class="list"><p class="empty">${icon('book')}Add a course in Settings first.</p></div>
+      <div class="sheet-actions"><button class="btn ghost" data-action="close-sheet">Close</button></div>`);
+    return;
+  }
+  openSheet(`
+    <h2>Start a session</h2>
+    <p class="quick-sub">Pick a timer, then tap a course to start.</p>
+    ${segmented(MODES, mode, 'pick-mode', 'mode')}
+    <div class="mode-detail">${modeDetail(mode)}</div>
+    ${courseTilesHtml(day)}
+    <div class="sheet-actions"><button class="btn ghost" data-action="close-sheet">Cancel</button></div>`);
+}
+
 function renderToday() {
   const totals = buildDayTotals();
   const prog = computeProgress(totals);
@@ -1589,21 +1627,12 @@ function renderToday() {
       <span class="as-clock" data-live="clock"></span>
     </button>`;
   } else {
-    const courses = activeCourses();
-    const cid = defaultCourseId();
     const mode = state.settings.lastMode;
-    const cur = courseOf(cid || '');
-    start = courses.length ? `<section class="start" style="--c:${cur.color}">
+    start = activeCourses().length ? `<section class="start">
       <h2>Start studying</h2>
-      <div class="chips" role="radiogroup" aria-label="Course">
-        ${courses.map((c) => {
-          const s = day.byCourse[c.id]?.sec || 0;
-          return `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}">${courseIcon(c)}${esc(c.name)}${s >= 60 ? `<span class="chip-t">${fmtDur(s)}</span>` : ''}</button>`;
-        }).join('')}
-      </div>
       ${segmented(MODES, mode, 'pick-mode', 'mode')}
       <div class="mode-detail">${modeDetail(mode)}</div>
-      <button class="btn go" data-action="start">${icon('play')}<span class="go-label">Start ${esc(cur.name)}</span></button>
+      ${courseTilesHtml(day)}
     </section>` : `<section class="start"><h2>Start studying</h2><div class="list"><p class="empty">${icon('book')}Add a course in Settings to start your first session.</p></div></section>`;
   }
 
@@ -1638,6 +1667,7 @@ function renderToday() {
     </button>
     <div class="legend">${legend}</div>
     <p class="nudge">${icon(nIcon)}${nText}</p>
+    ${start}
     <section class="streak${prog.todayCounts ? ' lit' : ''}">
       <div class="flame">${flameSvg(prog.todayCounts, flameSize)}${prog.todayCounts ? '<span class="sparks"><i></i><i></i><i></i></span>' : ''}</div>
       <div>
@@ -1646,7 +1676,6 @@ function renderToday() {
       </div>
       <div class="streak-side"><div class="streak-best"><b>${prog.best}</b>best</div>${fz}</div>
     </section>
-    ${start}
     <section class="group">
       <h2>Today’s sessions</h2>
       <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : `<p class="empty">${icon('book')}Nothing yet. Your first session will show up here.</p>`}</div>
@@ -2001,6 +2030,10 @@ function appearanceHtml() {
       <div class="font-grid">${FONTS.map((f) => `<button class="fnt${f.id === s.font ? ' sel' : ''}" data-action="set-font" data-id="${f.id}"><b style="font-family:${f.css}">Aa</b><span>${f.name}</span></button>`).join('')}</div>
     </div>
     <div class="ap-section">
+      <h3>Text size</h3>
+      ${segmented([['small', 'Small'], ['default', 'Default'], ['large', 'Large'], ['xl', 'XL']], s.textSize, 'set-opt', 'val', 'data-key="textSize"')}
+    </div>
+    <div class="ap-section">
       <h3>Background effect</h3>
       ${segmented([['aurora', 'Animated'], ['still', 'Still'], ['off', 'Off']], s.bgEffect, 'set-opt', 'val', 'data-key="bgEffect"')}
     </div>
@@ -2121,10 +2154,28 @@ function timerSheetHtml(t) {
     </div>`;
 }
 
+function renderOrb() {
+  const btn = $('#tab-start');
+  const orb = $('.go-orb', btn);
+  const t = state.timer;
+  btn.classList.toggle('running', !!t);
+  btn.classList.toggle('paused', !!t && !t.runStart);
+  if (t) {
+    const c = courseOf(t.courseId);
+    btn.style.setProperty('--c', c.color);
+    btn.setAttribute('aria-label', `Open timer, ${c.name}`);
+    if (!$('.orb-clock', orb)) orb.innerHTML = '<span class="orb-clock" data-live="clock"></span>';
+  } else {
+    btn.setAttribute('aria-label', 'Start a session');
+    if (!orb.querySelector('.ic')) orb.innerHTML = icon('play');
+  }
+}
+
 function renderTimer() {
   const sheet = $('#timer-sheet');
   const mini = $('#mini-timer');
   const t = state.timer;
+  renderOrb();
   if (!t) {
     sheet.classList.remove('open');
     sheet.setAttribute('aria-hidden', 'true');
@@ -2436,7 +2487,7 @@ function renderView({ animate = false, dir = 0 } = {}) {
 }
 
 function renderTabbar() {
-  const idx = TABS.indexOf(ui.tab);
+  const idx = { today: 0, stats: 1, history: 3, settings: 4 }[ui.tab];
   $('#tabbar').style.setProperty('--idx', idx);
   $$('#tabbar button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === ui.tab));
 }
@@ -2473,7 +2524,7 @@ function setByPath(obj, path, val) {
   o[parts[parts.length - 1]] = val;
 }
 
-const HAPTIC_ACTIONS = new Set(['open-day', 'tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle',
+const HAPTIC_ACTIONS = new Set(['quick', 'quick-start', 'open-day', 'tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle',
   'select-day', 'period', 'celebrate-next', 'timer-open', 'timer-minimize', 'pick-color', 'badge', 'rate', 'pick-type', 'save-details',
   'set-accent', 'set-bg', 'set-preset', 'set-font', 'set-opt', 'do-switch', 'extend', 'snack-action', 'pick-icon']);
 
@@ -2515,8 +2566,18 @@ const actions = {
     state.settings.lastMode = el.dataset.mode;
     save();
     moveSegmented(el);
-    const detail = $('.mode-detail');
+    const scope = el.closest('#sheet') || el.closest('.start') || document;
+    const detail = $('.mode-detail', scope);
     if (detail) detail.innerHTML = modeDetail(el.dataset.mode);
+  },
+  quick() {
+    if (state.timer) { ui.timerOpen = true; renderTimer(); revealRing($('#timer-sheet svg.ring'), 200); return; }
+    openQuickStart();
+  },
+  'quick-start'(el) {
+    state.settings.lastCourse = el.dataset.id;
+    if (ui.sheetOpen) closeSheet();
+    startTimer(el);
   },
   start: (el) => startTimer(el),
   'timer-open'() {
