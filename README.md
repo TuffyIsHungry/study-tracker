@@ -62,6 +62,12 @@ because deleting it also deletes its data.
   a bonus of 5 XP × streak length (max 100 XP). Level *L* starts at 50·L·(L−1) XP.
 - **Pomodoro**: when a focus block or a break ends, the timer waits for you to tap.
   Only focus time counts as study time.
+- **Timer modes**: Free (counts up), Pomodoro, and Countdown (pick a length, +10 min when time's up).
+  Tap the course name on the timer to switch course; the time so far is saved to the first course.
+- **Weekly goal**: set in Settings, +100 XP each week you reach it.
+- **Streak freezes**: every 7 days of streak earns one (max 2). A missed day uses one automatically.
+- **Session notes**: after each session, rate your focus (1–5), pick what you did and add a note.
+- **Appearance**: Settings → Appearance: 10 themes, 14 accent colours, 12 backgrounds, 4 fonts.
 - **Badges**: 17 achievements (streaks, goals, long sessions, total hours…). See them in Stats.
 - **Celebrations**: level ups, daily goals, streak milestones (3, 7, 14, 21, 30… days) and new badges
   each get their own screen with confetti.
