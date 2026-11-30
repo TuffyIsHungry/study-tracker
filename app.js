@@ -5,7 +5,7 @@
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -74,6 +74,49 @@ const ICON_PATHS = {
   dots: '<circle class="f" cx="6" cy="12" r="1.6"/><circle class="f" cx="12" cy="12" r="1.6"/><circle class="f" cx="18" cy="12" r="1.6"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
 };
+Object.assign(ICON_PATHS, {
+  integral: '<path d="M16 4.6c-1.3-1.5-4-1.1-4.5 1.5L9.8 17.9c-.5 2.6-3.2 3-4.5 1.5"/>',
+  sigma: '<path d="M17.5 5H6.5l6 7-6 7h11"/>',
+  pi: '<path d="M4.5 7.5h15M9 7.5V19M15 7.5v9a2.5 2.5 0 0 0 2.5 2.5"/>',
+  fx: '<path d="M12.5 4.5c-2 0-2.9 1-3.3 3L7.5 19.5M5.5 10h6M14 11l5 7.5M19 11l-5 7.5"/>',
+  infinity: '<path d="M12 12c-2-2.7-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.3 5.5-4zm0 0c2 2.7 3.5 4 5.5 4a4 4 0 0 0 0-8c-2 0-3.5 1.3-5.5 4z"/>',
+  matrix: '<path d="M7 4H4.5v16H7M17 4h2.5v16H17"/><circle class="f" cx="9.6" cy="9" r="1.4"/><circle class="f" cx="14.4" cy="9" r="1.4"/><circle class="f" cx="9.6" cy="15" r="1.4"/><circle class="f" cx="14.4" cy="15" r="1.4"/>',
+  atom: '<circle class="f" cx="12" cy="12" r="1.7"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>',
+  magnet: '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4H6zM6 8h4M14 8h4"/>',
+  flask: '<path d="M9.5 3h5M10 3v6L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9V3M7.2 15h9.6"/>',
+  leaf: '<path d="M5 19.5C5 11 10 5 20 5c0 10-6 15-14 15M5 19.5l7-7"/>',
+  terminal: '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5M12.5 15H17"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+  binary: '<rect x="4.5" y="3.5" width="5" height="7.5" rx="2.5"/><path d="M15.5 3.5V11M13.8 5.2l1.7-1.7"/><path d="M8.5 13v7.5M6.8 14.7L8.5 13"/><rect x="14.5" y="13" width="5" height="7.5" rx="2.5"/>',
+  network: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 10.9l7.4-3.7M8.3 13.1l7.4 3.7"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.6 3.5 5.6 3.5 8.5s-1.1 5.9-3.5 8.5c-2.4-2.6-3.5-5.6-3.5-8.5s1.1-5.9 3.5-8.5z"/>',
+  calculator: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7h7M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01M8.5 15h.01M12 15h.01M15.5 15v2.8M8.5 18h.01M12 18h.01"/>',
+  bulb: '<path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
+  chart: '<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',
+  chat: '<path d="M4 5h16v11H9.5L5 20V5z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  music: '<path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  scale: '<path d="M12 4v16M7.5 20h9M5 7h14M5 7l-2.5 6a2.5 2.5 0 0 0 5 0L5 7zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0L19 7z"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>',
+});
+const COURSE_ICONS = ['integral', 'sigma', 'pi', 'fx', 'infinity', 'matrix', 'atom', 'magnet', 'flask', 'leaf', 'code', 'terminal', 'cpu', 'binary', 'network', 'globe', 'book', 'pencil', 'calculator', 'bulb', 'chart', 'chat', 'music', 'palette', 'scale', 'heart', 'target', 'star'];
+const DEFAULT_COURSE_ICONS = { analysis: 'integral', programming: 'code', physics: 'atom', linalg: 'matrix', aicc: 'binary' };
+
+// Level frames
+const TIERS = [
+  { min: 1, id: 'none', name: 'No frame' },
+  { min: 5, id: 'bronze', name: 'Bronze' },
+  { min: 10, id: 'silver', name: 'Silver' },
+  { min: 15, id: 'gold', name: 'Gold' },
+  { min: 20, id: 'platinum', name: 'Platinum' },
+  { min: 30, id: 'diamond', name: 'Diamond' },
+];
+function tierFor(level) {
+  let t = TIERS[0];
+  for (const x of TIERS) if (level >= x.min) t = x;
+  return t;
+}
+const nextTier = (level) => TIERS.find((x) => x.min > level) || null;
+
 const icon = (name, cls = '') => `<svg class="ic${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" aria-hidden="true">${ICON_PATHS[name] || ''}</svg>`;
 
 function flameSvg(lit, size = 1) {
@@ -174,6 +217,12 @@ const BADGES = [
 ];
 
 const CHANGELOG = [
+  { v: '1.4.0', items: [
+    { icon: 'integral', c: '#4F7BFF', t: 'Course symbols', d: 'Pick a symbol for each course. It shows everywhere: chips, timer, History, Stats.' },
+    { icon: 'target', c: '#E09A1C', t: 'Glowing gradient rings', d: 'Each course fades between two shades with a soft glow.' },
+    { icon: 'star', c: '#8461F5', t: 'Level frames', d: 'Your level badge earns bronze, silver, gold, platinum and diamond frames.' },
+    { icon: 'sparkles', c: '#E04F9A', t: 'Polish and fixes', d: 'Smoother animations, tidier lists and a few bugs squashed.' },
+  ] },
   { v: '1.3.0', items: [
     { icon: 'palette', c: '#B88CFF', t: 'Themes', d: '10 themes, 14 accent colours, 12 backgrounds and 4 fonts. Settings, then Appearance.' },
     { icon: 'hourglass', c: '#22A9D6', t: 'Countdown timer', d: 'Pick how long you want to study, then go.' },
@@ -278,11 +327,11 @@ function defaultState() {
     version: 1,
     firstDay: null,
     courses: [
-      { id: 'analysis', name: 'Analysis', color: '#6C9BFF' },
-      { id: 'programming', name: 'Programming', color: '#4CD7A0' },
-      { id: 'physics', name: 'Physics', color: '#FF7B7B' },
-      { id: 'linalg', name: 'Linear algebra', color: '#B88CFF' },
-      { id: 'aicc', name: 'AICC', color: '#F27BC4' },
+      { id: 'analysis', name: 'Analysis', color: '#6C9BFF', icon: 'integral' },
+      { id: 'programming', name: 'Programming', color: '#4CD7A0', icon: 'code' },
+      { id: 'physics', name: 'Physics', color: '#FF7B7B', icon: 'atom' },
+      { id: 'linalg', name: 'Linear algebra', color: '#B88CFF', icon: 'matrix' },
+      { id: 'aicc', name: 'AICC', color: '#F27BC4', icon: 'binary' },
     ],
     sessions: [],          // {id, courseId, start, end, duration (sec), mode, pomodoros, manual, focus, type, note}
     settings: {
@@ -329,6 +378,7 @@ function migrate(s) {
   delete settings.fancyBg;
   const out = { ...d, ...s, settings };
   for (const k of ['days', 'weeks', 'overrides', 'celebrated', 'streakCelebrated', 'weekCelebrated', 'freezeSeen', 'freezeEarnedSeen', 'badges']) out[k] = s[k] || {};
+  out.courses = (out.courses || []).map((c) => ({ ...c, icon: c.icon || DEFAULT_COURSE_ICONS[c.id] || 'book' }));
   return out;
 }
 
@@ -371,7 +421,11 @@ const ui = {
 /* ---------------- Courses ---------------- */
 
 function courseOf(id) {
-  return state.courses.find((c) => c.id === id) || { id, name: 'Deleted course', color: '#5A6385', archived: true };
+  return state.courses.find((c) => c.id === id) || { id, name: 'Deleted course', color: '#5A6385', icon: 'book', archived: true };
+}
+// Course symbol in the course colour: 'sm' inline, 'tile' in a tinted square
+function courseIcon(c, size = 'sm') {
+  return `<span class="cicon ${size}" style="--c:${c.color}">${icon(c.icon || 'book')}</span>`;
 }
 const activeCourses = () => state.courses.filter((c) => !c.archived);
 function defaultCourseId() {
@@ -611,11 +665,11 @@ function startTimer(btn) {
   ui.timerOpen = true;
   ui.lastMinute = 0;
   save();
+  const r = btn ? btn.getBoundingClientRect() : null;
   renderView();
   const sheet = $('#timer-sheet');
-  if (btn && sheet.animate && !reducedMotion()) {
+  if (r && r.width && sheet.animate && !reducedMotion()) {
     // Grow the timer screen out of the Start button
-    const r = btn.getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
@@ -905,7 +959,6 @@ function applyLook() {
   if (root.dataset.ink !== bg.ink) {
     root.dataset.ink = bg.ink;
     root.style.background = bg.ink;
-    document.body.style.background = bg.ink;
   }
 }
 
@@ -1076,9 +1129,11 @@ function celebrationHtml(c) {
   const rays = '<div class="cb-rays"></div>';
   const btn = (label) => `<button class="btn primary" data-action="celebrate-next">${label}</button>`;
   if (c.type === 'level') {
+    const tier = tierFor(c.level);
+    const newTier = tier.id !== 'none' && tier.min === c.level;
     return `<div class="cb-card">
-      <div class="cb-visual">${rays}<div class="cb-badge">${c.level}</div></div>
-      <div class="cb-kicker">Level up</div>
+      <div class="cb-visual">${rays}<div class="lv-frame big tier-${tier.id}"><div class="cb-badge">${c.level}</div></div></div>
+      <div class="cb-kicker">${newTier ? `New ${tier.name.toLowerCase()} frame` : 'Level up'}</div>
       <h2>Level ${c.level}!</h2>
       <p>You’re now a <b>${titleFor(c.level)}</b>. Keep stacking those hours.</p>
       ${btn('Let’s go')}
@@ -1137,7 +1192,7 @@ function celebrationHtml(c) {
     ? (c.daySec >= c.goal * 60 ? `today ${fmtDur(c.daySec)}, goal reached` : `today ${fmtDur(c.daySec)} of ${fmtDur(c.goal * 60)}`)
     : `today ${fmtDur(c.daySec)}, rest day`;
   return `<div class="cb-card">
-    <div class="cb-kicker"><i class="dot" style="--c:${c.course.color}"></i>${esc(c.course.name)}</div>
+    <div class="cb-kicker">${courseIcon(c.course)}${esc(c.course.name)}</div>
     <h2>Session saved</h2>
     <div class="sum-row">
       <div class="sum-big" data-count="${c.sec}" data-fmt="dur">${fmtDur(c.sec)}</div>
@@ -1153,7 +1208,7 @@ function celebrationHtml(c) {
       <div class="d-label">What did you do?</div>
       ${typeChipsHtml(null)}
       <div class="d-label">Note</div>
-      <input class="note-input" id="sum-note" maxlength="120" placeholder="e.g. Série 7, exercises 3–5" autocomplete="off">
+      <input class="note-input" id="sum-note" enterkeyhint="done" maxlength="120" placeholder="e.g. Série 7, exercises 3–5" autocomplete="off">
     </div>
     <button class="btn primary" data-action="save-details">Done</button>
   </div>`;
@@ -1276,40 +1331,71 @@ function showUpdateBanner() {
 
 /* ---------------- Shared pieces of UI ---------------- */
 
-// Ring segments (one per course, or one accent arc), plus a glowing head
-function ringSegments(day, scaleSec, cx, r, stroke) {
-  const C = 2 * Math.PI * r;
-  let entries = orderedEntries(day.byCourse).map(([c, b]) => [c.color, b.sec]);
-  if (state.settings.ringStyle === 'accent' && entries.length) entries = [['var(--lamp)', day.total]];
-  const gap = entries.length > 1 ? 3 : 0;
-  let off = 0;
-  let html = '';
-  let lastColor = null;
-  for (const [color, sec] of entries) {
-    const len = Math.min((sec / scaleSec) * C, C - off);
-    if (len <= 0) break;
-    const drawn = Math.max(0.01, len - gap);
-    html += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" style="stroke:${color}" stroke-width="${stroke}" stroke-dasharray="${drawn.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/>`;
-    off += len;
-    lastColor = color;
-  }
-  if (lastColor && off < C - 1) {
-    const a = (off / C) * 2 * Math.PI - Math.PI / 2;
-    const hx = (cx + r * Math.cos(a)).toFixed(2);
-    const hy = (cx + r * Math.sin(a)).toFixed(2);
-    html += `<g class="head" style="--hc:${lastColor}"><circle cx="${hx}" cy="${hy}" r="${stroke / 2}" style="fill:${lastColor}"/><circle class="head-core" cx="${hx}" cy="${hy}" r="${(stroke / 4.5).toFixed(2)}"/></g>`;
-  }
-  return { html, done: day.total >= scaleSec };
+// Colour helpers for the gradient rings
+function hexRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [n >> 16, (n >> 8) & 255, n & 255];
 }
+function shadeRgb(rgb, amt) { // amt < 0 darker, > 0 lighter
+  const t = amt < 0 ? 0 : 255;
+  const p = Math.abs(amt);
+  return rgb.map((v) => Math.round(v + (t - v) * p));
+}
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgbStr = (c) => `rgb(${c[0]},${c[1]},${c[2]})`;
+
+/* Ring segments: one arc per course (or one accent arc). Each arc fades from
+   a deeper shade to a lighter one along the direction of progress, is drawn
+   in ≤60° pieces with their own linear gradient (an SVG stand-in for a conic
+   gradient), and glows softly. A bright head marks where you are now. */
+function ringSegments(day, scaleSec, cx, r, stroke, uid) {
+  const TAU = Math.PI * 2;
+  let entries = orderedEntries(day.byCourse).map(([c, b]) => [c.color, b.sec]);
+  if (state.settings.ringStyle === 'accent' && entries.length) entries = [[accentColor(), day.total]];
+  const gap = entries.length > 1 ? 3 / r : 0;
+  const pt = (a) => [(cx + r * Math.sin(a)).toFixed(2), (cx - r * Math.cos(a)).toFixed(2)];
+  let a = 0;
+  let defs = '';
+  let paths = '';
+  let headColor = null;
+  entries.forEach(([color, sec], idx) => {
+    const seg = Math.min((sec / scaleSec) * TAU, TAU - a);
+    if (seg <= 0.0005) return;
+    const draw = Math.max(0.002, seg - gap);
+    const base = hexRgb(color);
+    const c0 = shadeRgb(base, -0.3);
+    const c1 = shadeRgb(base, 0.22);
+    const pieces = Math.max(1, Math.ceil(draw / (Math.PI / 3)));
+    for (let p = 0; p < pieces; p++) {
+      const s0 = a + (draw * p) / pieces;
+      const s1 = a + (draw * (p + 1)) / pieces + (p < pieces - 1 ? 0.006 : 0);
+      const [x0, y0] = pt(s0);
+      const [x1, y1] = pt(s1);
+      const id = `${uid}-g${idx}-${p}`;
+      defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}"><stop offset="0" stop-color="${rgbStr(mixRgb(c0, c1, p / pieces))}"/><stop offset="1" stop-color="${rgbStr(mixRgb(c0, c1, (p + 1) / pieces))}"/></linearGradient>`;
+      paths += `<path d="M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}" fill="none" stroke="url(#${id})" stroke-width="${stroke}"/>`;
+    }
+    a += seg;
+    headColor = rgbStr(c1);
+  });
+  let head = '';
+  if (headColor && a < TAU - 0.01) {
+    const [hx, hy] = pt(a - (entries.length > 1 ? gap : 0));
+    head = `<g class="head" style="--hc:${headColor}"><circle cx="${hx}" cy="${hy}" r="${stroke / 2}" fill="${headColor}"/><circle class="head-core" cx="${hx}" cy="${hy}" r="${(stroke / 4.5).toFixed(2)}"/></g>`;
+  }
+  return { html: `<defs>${defs}</defs><g filter="url(#${uid}-glow)">${paths}</g>${head}`, done: day.total >= scaleSec };
+}
+
+const glowFilter = (uid) => `<filter id="${uid}-glow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .6 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
 
 function ringSvg(day, scaleSec, { size = 260, stroke = 18, id = 'r', live = false } = {}) {
   const cx = size / 2;
   const r = cx - stroke / 2 - 8;
   const C = 2 * Math.PI * r;
-  const seg = ringSegments(day, scaleSec, cx, r, stroke);
+  const seg = ringSegments(day, scaleSec, cx, r, stroke, id);
   const halo = seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : '';
   return `<svg viewBox="0 0 ${size} ${size}" class="ring${seg.done ? ' done' : ''}${live ? ' live' : ''}" aria-hidden="true">
-    <defs><mask id="${id}-mask"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 10}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
+    <defs>${glowFilter(id)}<mask id="${id}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${size}" height="${size}"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 26}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
     <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
     ${halo}
     <g mask="url(#${id}-mask)">${seg.html}</g>
@@ -1347,7 +1433,7 @@ function fmtStep(fmt, v) {
     case 'week': return v === 0 ? 'Off' : fmtDur(v * 60);
     case 'dur': return fmtDur(v * 60);
     case 'min': return `${v} min`;
-    case 'every': return `${v} pomodoros`;
+    case 'every': return v === 2 ? '2nd' : v === 3 ? '3rd' : `${v}th`;
     case 'hour': return `${v}:00`;
     default: return String(v);
   }
@@ -1384,11 +1470,12 @@ function sessionRow(s, i = 0) {
   const c = courseOf(s.courseId);
   const meta = [`${fmtTime(s.start)}–${fmtTime(s.end)}`];
   if (s.type) meta.push(typeLabel(s.type));
-  if (s.pomodoros) meta.push(plural(s.pomodoros, 'pomodoro'));
-  if (s.manual) meta.push('added by hand');
-  const rate = s.focus ? ` <span class="sr-rate">${icon('star', 'fill')}${s.focus}</span>` : '';
+  else if (s.manual) meta.push('added by hand');
+  let rate = '';
+  if (s.pomodoros) rate += ` <span class="sr-badge" aria-label="${plural(s.pomodoros, 'pomodoro')}">${icon('timer')}${s.pomodoros}</span>`;
+  if (s.focus) rate += ` <span class="sr-rate" aria-label="Focus ${s.focus} of 5">${icon('star', 'fill')}${s.focus}</span>`;
   return `<button class="session-row" style="--c:${c.color};--i:${Math.min(i, 10)}" data-action="edit-session" data-id="${s.id}">
-    <span class="sr-bar"></span>
+    ${courseIcon(c, 'tile')}
     <span class="sr-main"><span class="sr-name">${esc(c.name)}</span><span class="sr-meta">${meta.join(', ')}${rate}</span>${s.note ? `<span class="sr-note">${esc(s.note)}</span>` : ''}</span>
     <span class="sr-dur">${fmtDur(s.duration)}</span>
   </button>`;
@@ -1462,7 +1549,7 @@ function renderToday() {
   } else sub = `of ${fmtDur(goal * 60)}`;
 
   const legend = orderedEntries(day.byCourse)
-    .map(([c, b]) => `<span style="--c:${c.color}"><i class="dot"></i>${esc(c.name)} ${fmtDur(b.sec)}</span>`)
+    .map(([c, b]) => `<span>${courseIcon(c)}${esc(c.name)} <b>${fmtDur(b.sec)}</b></span>`)
     .join('');
   const [nIcon, nText] = nudge(totals, today);
 
@@ -1481,7 +1568,7 @@ function renderToday() {
     if (dayGoal(k) === 0) cls.push('rest');
     if (dayGoal(k) > 0 && sec >= dayGoal(k) * 60) cls.push('done');
     if (frozen.has(k)) cls.push('frozen');
-    return `<button class="${cls.join(' ')}" style="--i:${i}" data-action="open-day" data-key="${k}" aria-label="${fmtDayLong(k)}: ${fmtDur(sec)}${frozen.has(k) ? ', saved by a streak freeze' : ''}">
+    return `<button class="${cls.join(' ')}" style="--i:${i}" data-action="open-day" data-key="${k}"${k > today ? ' disabled' : ''} aria-label="${fmtDayLong(k)}: ${fmtDur(sec)}${frozen.has(k) ? ', saved by a streak freeze' : ''}">
       <span class="wd-l">${WD_SHORT[i][0]}</span>${dayRingSvg(k, k > today ? 0 : sec, { check: true, frozen: frozen.has(k) })}
     </button>`;
   }).join('');
@@ -1497,8 +1584,8 @@ function renderToday() {
     const c = courseOf(t.courseId);
     const status = t.waiting ? 'Waiting for you' : t.runStart ? (t.phase === 'break' ? 'On a break' : 'Studying now') : 'Paused';
     start = `<button class="active-session" style="--c:${c.color}" data-action="timer-open">
-      <i class="dot"></i>
-      <span class="as-main">${esc(c.name)}<small>${status}</small></span>
+      ${courseIcon(c, 'tile')}
+      <span class="as-main">${esc(c.name)}<small><i class="dot"></i>${status}</small></span>
       <span class="as-clock" data-live="clock"></span>
     </button>`;
   } else {
@@ -1511,7 +1598,7 @@ function renderToday() {
       <div class="chips" role="radiogroup" aria-label="Course">
         ${courses.map((c) => {
           const s = day.byCourse[c.id]?.sec || 0;
-          return `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}"><i class="dot"></i>${esc(c.name)}${s >= 60 ? `<span class="chip-t">${fmtDur(s)}</span>` : ''}</button>`;
+          return `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}">${courseIcon(c)}${esc(c.name)}${s >= 60 ? `<span class="chip-t">${fmtDur(s)}</span>` : ''}</button>`;
         }).join('')}
       </div>
       ${segmented(MODES, mode, 'pick-mode', 'mode')}
@@ -1530,7 +1617,7 @@ function renderToday() {
   return `
     <header class="top">
       <div class="date">${fmtDayLong(today)}</div>
-      <button class="lv-chip" data-action="tab" data-tab="stats" aria-label="Level ${L.level}, open stats">
+      <button class="lv-chip tier-${tierFor(L.level).id}" data-action="tab" data-tab="stats" aria-label="Level ${L.level}, open stats">
         <span class="lv-mini">${miniRing(L.pct)}<b>${L.level}</b></span>
         <span class="lv-text"><b>${L.title}</b><small>${fmtNum(L.need - L.into)} XP to go</small></span>
       </button>
@@ -1620,7 +1707,7 @@ function dayDetailHtml(key, totals, frozen) {
   return `<div class="day-detail">
     <div class="dd-head"><b>${relDay(key, true)}</b><span class="${reached ? 'ok' : ''}">${fmtDur(d.total)}${goal > 0 ? ` of ${fmtDur(goal * 60)}` : ', rest day'}${reached ? ' ✓' : ''}</span></div>
     ${entries.length
-      ? entries.map(([c, b]) => `<div class="dd-row" style="--c:${c.color}"><i class="dot"></i>${esc(c.name)}<b>${fmtDur(b.sec)}</b></div>`).join('')
+      ? entries.map(([c, b]) => `<div class="dd-row">${courseIcon(c)}${esc(c.name)}<b>${fmtDur(b.sec)}</b></div>`).join('')
       : '<div class="dd-row">No study time logged.</div>'}
     ${fz}
   </div>`;
@@ -1691,7 +1778,7 @@ function courseBodyHtml(totals) {
     <div class="list">${entries.length ? entries.map(([c, b], i) => {
       const f = focus[c.id];
       return `<div class="cb-row" style="--c:${c.color};--i:${i}">
-        <div class="cb-top"><i class="dot"></i>${esc(c.name)}<b>${fmtDur(b.sec)}</b></div>
+        <div class="cb-top">${courseIcon(c)}${esc(c.name)}<b>${fmtDur(b.sec)}</b></div>
         <div class="cb-bar"><span style="width:${((b.sec / max) * 100).toFixed(1)}%"></span></div>
         <div class="cb-meta">${Math.round((b.sec / total) * 100)}% of your time, ${plural(b.n, 'session')}${b.n ? `, ${fmtDur(b.sec / b.n)} on average` : ''}${f ? `, focus ${(f.sum / f.n).toFixed(1)}/5` : ''}</div>
       </div>`;
@@ -1721,13 +1808,18 @@ function renderStats() {
   const sel = ui.selectedDay || todayKey();
   const saved = buildDayTotals(false);
   const stats = badgeStats(saved, computeProgress(saved));
+  const tier = tierFor(L.level);
+  const nt = nextTier(L.level);
+  const tierPill = tier.id === 'none'
+    ? `<span class="tier-pill tier-none">Frame at level ${nt.min}</span>`
+    : `<span class="tier-pill tier-${tier.id}">${tier.name}</span>`;
   const quad = (cls, ic, color, value, label) => `<div class="stat ${cls}"><div class="si" style="--tc:${color}">${icon(ic)}</div><b data-count="${value}">${value}</b><span>${label}</span></div>`;
   return `
     <header class="page-head"><h1 class="large-title">Stats</h1></header>
     <section class="level-card">
-      <div class="lv-badge">${L.level}</div>
+      <div class="lv-frame tier-${tier.id}"><div class="lv-badge">${L.level}</div></div>
       <div class="lv-info">
-        <div class="lv-title">${L.title}</div>
+        <div class="lv-title">${L.title}${tierPill}</div>
         <div class="lv-bar"><span style="width:${(L.pct * 100).toFixed(1)}%"></span></div>
         <div class="lv-sub">${fmtNum(L.need - L.into)} XP to level ${L.level + 1}, <span data-count="${prog.xp}">${fmtNum(prog.xp)}</span> XP in total</div>
       </div>
@@ -1759,6 +1851,7 @@ function renderStats() {
     <section class="group">
       <h2>How XP works</h2>
       <p class="fine">You get 1 XP for every minute you study, ${XP_GOAL_BONUS} XP each day you reach your goal and ${XP_WEEK_BONUS} XP each week you reach your weekly goal. Every day that counts for your streak adds a bonus of ${XP_STREAK_PER_DAY} XP per streak day, up to ${XP_STREAK_CAP} XP. Each level needs 100 XP more than the one before.</p>
+      <p class="fine">Your level badge gets a frame as you grow: ${TIERS.slice(1).map((t) => `${t.name} at level ${t.min}`).join(', ')}.</p>
       <p class="fine">Every 7 days of streak earns a streak freeze (you can hold ${MAX_FREEZES}). If you miss a day, one is used automatically and your streak survives.</p>
     </section>`;
 }
@@ -1803,7 +1896,7 @@ function renderSettings() {
   const goalRows = WEEKDAYS.map((d, i) => row(d, stepper({ key: `goals.${i}`, value: s.goals[i], step: 15, min: 0, max: 720, fmt: 'goal' }))).join('');
   const courseRows = state.courses.map((c) => `
     <button class="course-row" data-action="edit-course" data-id="${c.id}" style="--c:${c.color}">
-      <i class="dot"></i><span class="name">${esc(c.name)}</span>${c.archived ? '<span class="tag">Hidden</span>' : ''}${icon('chevron', 'chev')}
+      ${courseIcon(c, 'tile')}<span class="name">${esc(c.name)}</span>${c.archived ? '<span class="tag">Hidden</span>' : ''}${icon('chevron', 'chev')}
     </button>`).join('');
   return `
     <header class="page-head"><h1 class="large-title">Settings</h1></header>
@@ -1837,7 +1930,7 @@ function renderSettings() {
         ${row('Focus', stepper({ key: 'pomodoro.work', value: s.pomodoro.work, step: 5, min: 5, max: 90, fmt: 'min' }), 'timer', '#F2455B')}
         ${row('Short break', stepper({ key: 'pomodoro.short', value: s.pomodoro.short, step: 1, min: 1, max: 30, fmt: 'min' }), 'coffee', '#B07A45')}
         ${row('Long break', stepper({ key: 'pomodoro.long', value: s.pomodoro.long, step: 5, min: 5, max: 60, fmt: 'min' }), 'coffee', '#8C5A2E')}
-        ${row('Long break after', stepper({ key: 'pomodoro.every', value: s.pomodoro.every, step: 1, min: 2, max: 8, fmt: 'every' }), 'repeat', '#5A67F2')}
+        ${row('Long break every', stepper({ key: 'pomodoro.every', value: s.pomodoro.every, step: 1, min: 2, max: 8, fmt: 'every' }), 'repeat', '#5A67F2')}
         ${row('Countdown', stepper({ key: 'countdown', value: s.countdown, step: 5, min: 5, max: 240, fmt: 'dur' }), 'hourglass', '#1C9CC8')}
       </div>
     </section>
@@ -1847,7 +1940,7 @@ function renderSettings() {
         ${row('Keep screen on', switchBtn('keepAwake'), 'sun', '#E09A1C', 'While a session runs')}
         ${row('Sounds', switchBtn('sound'), 'bell', '#F2455B')}
         ${row('Haptic feedback', switchBtn('haptics'), 'phone', '#8461F5', 'iOS 18 or later')}
-        ${row('New day starts', stepper({ key: 'dayStartHour', value: s.dayStartHour, step: 1, min: 0, max: 6, fmt: 'hour' }), 'moon', '#4A55D8', 'Late nights count for the day before')}
+        ${row('New day starts', stepper({ key: 'dayStartHour', value: s.dayStartHour, step: 1, min: 0, max: 6, fmt: 'hour' }), 'moon', '#4A55D8', 'For late nights')}
       </div>
     </section>
     <section class="group">
@@ -1946,7 +2039,7 @@ function timerRingHtml(t) {
   const C = 2 * Math.PI * r;
   const ri = r - 24;
   const Ci = 2 * Math.PI * ri;
-  const seg = ringSegments(day, ringScale(key), cx, r, stroke);
+  const seg = ringSegments(day, ringScale(key), cx, r, stroke, 'ts');
   const running = !!t.runStart;
   let inner;
   if (t.mode !== 'free') {
@@ -1959,7 +2052,7 @@ function timerRingHtml(t) {
     </g>`;
   }
   return `<svg viewBox="0 0 ${size} ${size}" class="ring live${seg.done ? ' done' : ''}" aria-hidden="true">
-    <defs><mask id="ts-mask"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 10}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
+    <defs>${glowFilter('ts')}<mask id="ts-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${size}" height="${size}"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 26}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
     <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
     ${seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : ''}
     <g mask="url(#ts-mask)"><g id="ts-segs" data-cx="${cx}" data-r="${r}" data-stroke="${stroke}">${seg.html}</g></g>
@@ -2004,7 +2097,7 @@ function timerSheetHtml(t) {
   return `
     <div class="ts-top">
       <button class="icon-btn" data-action="timer-minimize" aria-label="Minimize timer">${icon('down')}</button>
-      <button class="ts-course" data-action="switch-course" aria-label="Switch course"><i class="dot" style="--c:${c.color}"></i>${esc(c.name)}${icon('swap')}</button>
+      <button class="ts-course" data-action="switch-course" aria-label="Switch course">${courseIcon(c)}<span class="ts-name">${esc(c.name)}</span>${icon('swap')}</button>
       <span class="spacer"></span>
     </div>
     <div class="ts-body${t.runStart ? '' : ' paused'}">
@@ -2047,7 +2140,7 @@ function renderTimer() {
   sheet.setAttribute('aria-hidden', String(!ui.timerOpen));
   mini.hidden = ui.timerOpen || ui.tab === 'today';
   const label = t.waiting ? 'Ready' : !t.runStart ? 'Paused' : t.phase === 'break' ? 'Break' : '';
-  mini.innerHTML = `<i class="dot" style="--c:${c.color}"></i><span>${esc(c.name)}</span><span class="mini-clock" data-live="clock"></span>${label ? `<span class="mini-state">${label}</span>` : ''}`;
+  mini.innerHTML = `${courseIcon(c)}<span class="mini-name">${esc(c.name)}</span><span class="mini-clock" data-live="clock"></span>${label ? `<span class="mini-state">${label}</span>` : ''}`;
   lockScroll();
   updateLive();
 }
@@ -2064,7 +2157,7 @@ function updateLive() {
   const key = dateKey(t.sessionStart);
   const day = buildDayTotals().get(key) || emptyDay();
   const segs = $('#ts-segs');
-  if (segs) segs.innerHTML = ringSegments(day, ringScale(key), Number(segs.dataset.cx), Number(segs.dataset.r), Number(segs.dataset.stroke)).html;
+  if (segs) segs.innerHTML = ringSegments(day, ringScale(key), Number(segs.dataset.cx), Number(segs.dataset.r), Number(segs.dataset.stroke), 'ts').html;
   const phase = $('#ts-phase');
   if (phase) {
     const Ci = Number($('#timer-sheet .inner-track').dataset.ci);
@@ -2131,7 +2224,7 @@ function openSessionSheet(id) {
     <div class="field"><span>Study time</span><div>${stepper({ field: 'duration', value: dur, step: 5, min: 5, max: 720, fmt: 'dur' })}</div></div>
     <div class="field"><span>Focus</span>${starsHtml(s?.focus || 0)}</div>
     <div class="field"><span>What you did</span>${typeChipsHtml(s?.type || null)}</div>
-    <label class="field"><span>Note</span><input class="note-input" id="f-note" maxlength="120" value="${esc(s?.note || '')}" placeholder="e.g. Série 7, exercises 3–5" autocomplete="off"></label>
+    <label class="field"><span>Note</span><input class="note-input" id="f-note" enterkeyhint="done" maxlength="120" value="${esc(s?.note || '')}" placeholder="e.g. Série 7, exercises 3–5" autocomplete="off"></label>
     <div class="sheet-actions">
       <button class="btn primary" data-action="save-session">${s ? 'Save changes' : 'Add session'}</button>
       ${s ? `<button class="btn danger-ghost" data-action="delete-session">${icon('trash')}Delete session</button>` : ''}
@@ -2177,18 +2270,25 @@ function saveSession() {
 }
 
 function openCourseSheet(id) {
-  const c = id ? courseOf(id) : { name: '', color: COLORS.find((col) => !state.courses.some((x) => x.color === col)) || COLORS[0] };
+  const c = id ? courseOf(id) : { name: '', color: COLORS.find((col) => !state.courses.some((x) => x.color === col)) || COLORS[0], icon: 'book' };
   const used = id ? state.sessions.some((s) => s.courseId === id) || state.timer?.courseId === id : false;
   ui.editing = id;
   ui.editColor = c.color;
+  ui.editIcon = c.icon || 'book';
   let extra = '';
   if (id && used) extra = `<button class="btn ghost" data-action="archive-course">${c.archived ? 'Show it in the timer again' : 'Hide it from the timer'}</button>`;
   else if (id) extra = `<button class="btn danger-ghost" data-action="delete-course">${icon('trash')}Delete course</button>`;
   openSheet(`
-    <h2>${id ? 'Edit course' : 'Add a course'}</h2>
-    <label class="field"><span>Name</span><input id="f-name" maxlength="24" value="${esc(c.name)}" placeholder="e.g. Discrete maths" autocomplete="off"></label>
+    <div class="course-head" style="--c:${c.color}">
+      <span class="cicon hero" id="course-preview">${icon(ui.editIcon)}</span>
+      <h2>${id ? 'Edit course' : 'Add a course'}</h2>
+    </div>
+    <label class="field"><span>Name</span><input id="f-name" maxlength="24" value="${esc(c.name)}" placeholder="e.g. Discrete maths" autocomplete="off" enterkeyhint="done"></label>
     <div class="field"><span>Colour</span><div class="swatches">
       ${COLORS.map((col) => `<button class="swatch${col === c.color ? ' sel' : ''}" style="background:${col}" data-action="pick-color" data-color="${col}" aria-label="Colour ${col}"></button>`).join('')}
+    </div></div>
+    <div class="field"><span>Symbol</span><div class="icon-grid" style="--c:${c.color}">
+      ${COURSE_ICONS.map((n) => `<button class="ipick${n === ui.editIcon ? ' sel' : ''}" data-action="pick-icon" data-icon="${n}" aria-label="${n}">${icon(n)}</button>`).join('')}
     </div></div>
     <div class="sheet-actions">
       <button class="btn primary" data-action="save-course">${id ? 'Save changes' : 'Add course'}</button>
@@ -2219,7 +2319,7 @@ function openSwitchSheet() {
   openSheet(`
     <h2>Switch course</h2>
     <p class="fine">Your time so far is saved to ${esc(courseOf(t.courseId).name)}, and the timer keeps running.</p>
-    <div class="list">${activeCourses().map((c) => `<button class="course-row" data-action="do-switch" data-id="${c.id}" style="--c:${c.color}"><i class="dot"></i><span class="name">${esc(c.name)}</span>${c.id === t.courseId ? icon('check', 'chk') : ''}</button>`).join('')}</div>
+    <div class="list">${activeCourses().map((c) => `<button class="course-row" data-action="do-switch" data-id="${c.id}" style="--c:${c.color}">${courseIcon(c, 'tile')}<span class="name">${esc(c.name)}</span>${c.id === t.courseId ? icon('check', 'chk') : ''}</button>`).join('')}</div>
     <div class="sheet-actions"><button class="btn ghost" data-action="close-sheet">Cancel</button></div>`);
 }
 
@@ -2375,7 +2475,7 @@ function setByPath(obj, path, val) {
 
 const HAPTIC_ACTIONS = new Set(['open-day', 'tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle',
   'select-day', 'period', 'celebrate-next', 'timer-open', 'timer-minimize', 'pick-color', 'badge', 'rate', 'pick-type', 'save-details',
-  'set-accent', 'set-bg', 'set-preset', 'set-font', 'set-opt', 'do-switch', 'extend', 'snack-action']);
+  'set-accent', 'set-bg', 'set-preset', 'set-font', 'set-opt', 'do-switch', 'extend', 'snack-action', 'pick-icon']);
 
 const actions = {
   tab(el) {
@@ -2540,15 +2640,22 @@ const actions = {
   'delete-session'() {
     const idx = state.sessions.findIndex((s) => s.id === ui.editing);
     if (idx < 0) return;
+    const today = todayKey();
+    const flags = { goal: state.celebrated[today], week: state.weekCelebrated[mondayOf(today)] };
     const [removed] = state.sessions.splice(idx, 1);
     afterGoalChange();
     save();
     closeSheet();
     renderView();
-    checkCelebrations();
     snackbar('Session deleted', {
       iconName: 'trash',
-      onAction: () => { state.sessions.splice(idx, 0, removed); save(); renderView(); },
+      onAction: () => {
+        state.sessions.splice(idx, 0, removed);
+        if (flags.goal) state.celebrated[today] = true;
+        if (flags.week) state.weekCelebrated[mondayOf(today)] = true;
+        save();
+        renderView();
+      },
     });
   },
 
@@ -2557,15 +2664,27 @@ const actions = {
   'pick-color'(el) {
     ui.editColor = el.dataset.color;
     $$('#sheet .swatch').forEach((s) => s.classList.toggle('sel', s === el));
+    $$('#sheet .course-head, #sheet .icon-grid').forEach((n) => n.style.setProperty('--c', ui.editColor));
+  },
+  'pick-icon'(el) {
+    ui.editIcon = el.dataset.icon;
+    $$('#sheet .ipick').forEach((b) => b.classList.toggle('sel', b === el));
+    const prev = $('#course-preview');
+    if (prev) {
+      prev.innerHTML = icon(ui.editIcon);
+      prev.classList.remove('pop');
+      void prev.offsetWidth;
+      prev.classList.add('pop');
+    }
   },
   'save-course'() {
     const name = $('#f-name').value.trim();
     if (!name) return toast('Give the course a name.', 'info');
     if (ui.editing) {
       const c = state.courses.find((x) => x.id === ui.editing);
-      if (c) { c.name = name; c.color = ui.editColor; }
+      if (c) { c.name = name; c.color = ui.editColor; c.icon = ui.editIcon; }
     } else {
-      state.courses.push({ id: `c-${uid()}`, name, color: ui.editColor });
+      state.courses.push({ id: `c-${uid()}`, name, color: ui.editColor, icon: ui.editIcon });
     }
     save();
     closeSheet();
@@ -2726,6 +2845,11 @@ function init() {
     }
   });
   $('#import-file').addEventListener('change', onImportFile);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('input:not([type=date]):not([type=time])')) return;
+    e.preventDefault();
+    e.target.blur();
+  });
   enableSwipeDown($('#sheet'), closeSheet);
   enableSwipeDown($('#timer-sheet'), () => { ui.timerOpen = false; renderTimer(); renderView(); });
   window.addEventListener('scroll', onScroll, { passive: true });
