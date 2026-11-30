@@ -5,7 +5,7 @@
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -50,6 +50,7 @@ const ICON_PATHS = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   sparkles: '<path d="M11 3l1.7 4.6L17.3 9.3l-4.6 1.7L11 15.6 9.3 11 4.7 9.3l4.6-1.7L11 3zM18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z"/>',
   trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  trendDown: '<path d="M3 7l6 6 4-4 8 8M15 17h6v-6"/>',
   zap: '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/>',
   book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5v-15zM5 19.5A1.5 1.5 0 0 0 6.5 21H19"/>',
   headphones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2v-3zM20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2v-3z"/>',
@@ -218,6 +219,13 @@ const BADGES = [
 ];
 
 const CHANGELOG = [
+  { v: '1.6.0', items: [
+    { icon: 'clock', c: '#E09A1C', t: 'A new ring', d: 'Watch-style ticks light up as you study, and a warm glow grows as you get closer to your goal.' },
+    { icon: 'flame', c: '#FF6A2B', t: 'Your week in flames', d: 'The streak card shows the last 7 days: lit, frozen, resting or still to do.' },
+    { icon: 'trend', c: '#22B47B', t: 'This week vs last week', d: 'Stats opens with your week so far, the change from last week and a 30-day chart.' },
+    { icon: 'timer', c: '#4F7BFF', t: 'A calmer timer', d: 'A seconds bezel, soft floating lights and a cleaner layout while you focus.' },
+    { icon: 'sparkles', c: '#E04F9A', t: 'Lots of polish', d: 'Roomier course tiles, sticky day headers in History, tidier Settings and many small refinements.' },
+  ] },
   { v: '1.5.0', items: [
     { icon: 'play', c: '#E09A1C', t: 'Start from anywhere', d: 'The new button in the middle of the tab bar starts a session in two taps. While you study, it shows the live time.' },
     { icon: 'zap', c: '#4F7BFF', t: 'One-tap courses', d: 'On Today, tap a course to start studying it right away.' },
@@ -1396,16 +1404,32 @@ function ringSegments(day, scaleSec, cx, r, stroke, uid) {
 
 const glowFilter = (uid) => `<filter id="${uid}-glow" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="b"/><feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .6 0" result="g"/><feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
 
+// 60 watch-style ticks between two radii; the first `p` (0–1) of them are lit
+function ticksSvg(cx, rA, rShort, rLong, p) {
+  let h = '';
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const long = i % 5 === 0;
+    const ro = long ? rLong : rShort;
+    const sn = Math.sin(a);
+    const cs = Math.cos(a);
+    const on = p >= 1 || i / 60 < p;
+    h += `<line class="tick${long ? ' long' : ''}${on ? ' on' : ''}" style="--i:${i}" x1="${(cx + rA * sn).toFixed(2)}" y1="${(cx - rA * cs).toFixed(2)}" x2="${(cx + ro * sn).toFixed(2)}" y2="${(cx - ro * cs).toFixed(2)}"/>`;
+  }
+  return `<g class="ticks">${h}</g>`;
+}
+
 function ringSvg(day, scaleSec, { size = 260, stroke = 18, id = 'r', live = false } = {}) {
   const cx = size / 2;
-  const r = cx - stroke / 2 - 8;
+  const r = cx - stroke / 2 - 22;
   const C = 2 * Math.PI * r;
   const seg = ringSegments(day, scaleSec, cx, r, stroke, id);
-  const halo = seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : '';
+  const p = Math.min(1, day.total / scaleSec);
+  const edge = r + stroke / 2;
   return `<svg viewBox="0 0 ${size} ${size}" class="ring${seg.done ? ' done' : ''}${live ? ' live' : ''}" aria-hidden="true">
     <defs>${glowFilter(id)}<mask id="${id}-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${size}" height="${size}"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 26}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
+    ${ticksSvg(cx, edge + 7, edge + 12, edge + 16, p)}
     <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
-    ${halo}
     <g mask="url(#${id}-mask)">${seg.html}</g>
   </svg>`;
 }
@@ -1584,7 +1608,8 @@ function renderToday() {
     reached = true;
     const extra = day.total - goal * 60;
     sub = extra >= 60 ? `Goal reached, +${fmtDur(extra)}` : 'Goal reached';
-  } else sub = `of ${fmtDur(goal * 60)}`;
+  } else sub = `${Math.floor((day.total / (goal * 60)) * 100)}% of ${fmtDur(goal * 60)}`;
+  const ringP = Math.min(1, day.total / ringScale(today));
 
   const legend = orderedEntries(day.byCourse)
     .map(([c, b]) => `<span>${courseIcon(c)}${esc(c.name)} <b>${fmtDur(b.sec)}</b></span>`)
@@ -1639,13 +1664,28 @@ function renderToday() {
   const todaySessions = state.sessions.filter((s) => dateKey(s.start) === today).sort((a, b) => b.start - a.start);
   const flameSize = 1 + Math.min(prog.streak, 30) / 60;
   const [greet, greetIcon] = greeting();
+  const streakDays = Array.from({ length: 7 }, (_, i) => {
+    const k = addDays(today, i - 6);
+    const sec = totals.get(k)?.total || 0;
+    const counts = sec > 0 && sec >= dayStreakMin(k) * 60;
+    let st;
+    if (counts) st = 'lit';
+    else if (frozen.has(k)) st = 'ice';
+    else if (k === today) st = 'now';
+    else if (state.firstDay && k < state.firstDay) st = 'pre';
+    else if (dayGoal(k) === 0) st = 'rest';
+    else st = 'miss';
+    const ic = st === 'lit' ? flameSvg(true) : st === 'ice' ? icon('snowflake') : st === 'rest' ? icon('moon') : flameSvg(false);
+    const label = { lit: 'counted', ice: 'saved by a freeze', now: 'not yet', pre: 'before you started', rest: 'rest day', miss: 'missed' }[st];
+    return `<div class="sd ${st}${k === today ? ' today' : ''}" style="--i:${i}" aria-label="${fmtDayLong(k)}: ${label}"><span class="sd-ic">${ic}</span><span class="sd-l">${WD_SHORT[weekdayIdx(k)][0]}</span></div>`;
+  }).join('');
   const fz = state.settings.streakFreeze
     ? `<div class="freeze-pill${prog.freezes ? '' : ' none'}" aria-label="${plural(prog.freezes, 'streak freeze')}">${icon('snowflake')}${prog.freezes}</div>`
     : '';
 
   return `
     <header class="top">
-      <div class="date">${fmtDayLong(today)}</div>
+      <div class="date"><span class="d-long">${fmtDayLong(today)}</span><span class="d-short">${fmtDayShort(today)}</span></div>
       <button class="lv-chip tier-${tierFor(L.level).id}" data-action="tab" data-tab="stats" aria-label="Level ${L.level}, open stats">
         <span class="lv-mini">${miniRing(L.pct)}<b>${L.level}</b></span>
         <span class="lv-text"><b>${L.title}</b><small>${fmtNum(L.need - L.into)} XP to go</small></span>
@@ -1657,7 +1697,7 @@ function renderToday() {
       <div class="week-strip" aria-label="This week">${week}</div>
       ${wk}
     </div>
-    <button class="ring-wrap" data-action="edit-goal" aria-label="Studied ${fmtDur(day.total)} today. Change today's goal">
+    <button class="ring-wrap" style="--p:${ringP.toFixed(3)}" data-action="edit-goal" aria-label="Studied ${fmtDur(day.total)} today. Change today's goal">
       ${ringSvg(day, ringScale(today), { id: 'today', live: running })}
       <span class="ring-center">
         <span class="ring-big" data-count="${Math.floor(day.total)}" data-fmt="dur">${fmtDur(day.total)}</span>
@@ -1669,12 +1709,15 @@ function renderToday() {
     <p class="nudge">${icon(nIcon)}${nText}</p>
     ${start}
     <section class="streak${prog.todayCounts ? ' lit' : ''}">
-      <div class="flame">${flameSvg(prog.todayCounts, flameSize)}${prog.todayCounts ? '<span class="sparks"><i></i><i></i><i></i></span>' : ''}</div>
-      <div>
-        <div class="streak-num">${prog.streak > 0 ? `${prog.streak}-day streak` : 'No streak yet'}</div>
-        <div class="streak-hint">${streakHint(prog, today, day.total)}</div>
+      <div class="st-top">
+        <div class="flame">${flameSvg(prog.todayCounts, flameSize)}${prog.todayCounts ? '<span class="sparks"><i></i><i></i><i></i></span>' : ''}</div>
+        <div>
+          <div class="streak-num">${prog.streak > 0 ? `<b>${prog.streak}</b>-day streak` : 'No streak yet'}</div>
+          <div class="streak-hint">${streakHint(prog, today, day.total)}</div>
+        </div>
+        <div class="streak-side"><div class="streak-best"><b>${prog.best}</b>best</div>${fz}</div>
       </div>
-      <div class="streak-side"><div class="streak-best"><b>${prog.best}</b>best</div>${fz}</div>
+      <div class="st-days" aria-label="Last 7 days">${streakDays}</div>
     </section>
     <section class="group">
       <h2>Today’s sessions</h2>
@@ -1815,6 +1858,81 @@ function courseBodyHtml(totals) {
     </div>`;
 }
 
+// Smooth line through points (Catmull-Rom → cubic Bézier), kept inside [top, bottom]
+function smoothPath(pts, top, bottom) {
+  const clampY = (y) => Math.min(bottom, Math.max(top, y));
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, clampY(p1[1] + (p2[1] - p0[1]) / 6)];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, clampY(p2[1] - (p3[1] - p1[1]) / 6)];
+    d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function weekHeroHtml(totals) {
+  const today = todayKey();
+  const monday = mondayOf(today);
+  const n = weekdayIdx(today) + 1;
+  let thisW = 0;
+  let lastW = 0;
+  for (let i = 0; i < n; i++) {
+    thisW += totals.get(addDays(monday, i))?.total || 0;
+    lastW += totals.get(addDays(monday, i - 7))?.total || 0;
+  }
+  let delta = '';
+  if (lastW >= 60) {
+    const pct = Math.round(((thisW - lastW) / lastW) * 100);
+    const up = pct >= 0;
+    delta = `<span class="delta ${up ? 'up' : 'down'}">${icon(up ? 'trend' : 'trendDown')}${up ? '+' : '\u2212'}${Math.abs(pct)}%</span>`;
+  } else if (thisW >= 60) {
+    delta = `<span class="delta up">${icon('sparkles')}New</span>`;
+  }
+  const days = Array.from({ length: 30 }, (_, i) => totals.get(addDays(today, i - 29))?.total || 0);
+  // Bars are the real days; the line is a 5-day average so the trend is readable
+  const avg = days.map((_, i) => {
+    const win = days.slice(Math.max(0, i - 2), Math.min(30, i + 3));
+    return win.reduce((a, b) => a + b, 0) / win.length;
+  });
+  const W = 320, H = 92, top = 6, bottom = H - 2;
+  const max = Math.max(3600, ...days);
+  const slot = (W - 4) / 30;
+  const xAt = (i) => 2 + slot * i + slot / 2;
+  const yAt = (v) => bottom - (v / max) * (bottom - top);
+  const bars = days.map((v, i) => {
+    const hgt = Math.max(v > 0 ? 3 : 0, (v / max) * (bottom - top));
+    return hgt ? `<rect class="sp-bar${i === 29 ? ' now' : ''}" style="--i:${i}" x="${(xAt(i) - slot * 0.3).toFixed(1)}" y="${(bottom - hgt).toFixed(1)}" width="${(slot * 0.6).toFixed(1)}" height="${hgt.toFixed(1)}" rx="${Math.min(2.5, slot * 0.3).toFixed(1)}"/>` : '';
+  }).join('');
+  const pts = avg.map((v, i) => [xAt(i), yAt(v)]);
+  const line = smoothPath(pts, top, bottom);
+  const area = `${line} L${pts[29][0].toFixed(1)} ${bottom} L${pts[0][0].toFixed(1)} ${bottom} Z`;
+  const acc = accentColor();
+  const any = days.some((v) => v >= 60);
+  const sub = lastW >= 60 ? `vs ${fmtDur(lastW)} by this point last week` : any ? 'Here are your last 30 days' : 'Your first session starts the chart';
+  return `<section class="wk-hero glass">
+    <div class="wh-top">
+      <div>
+        <div class="wh-label">This week so far</div>
+        <b class="wh-big" data-count="${Math.floor(thisW)}" data-fmt="dur">${fmtDur(thisW)}</b>
+        <div class="wh-sub">${sub}</div>
+      </div>
+      ${delta}
+    </div>
+    ${any ? `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <defs><linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${acc}" stop-opacity=".36"/><stop offset="1" stop-color="${acc}" stop-opacity="0"/></linearGradient></defs>
+      <g class="sp-bars">${bars}</g>
+      <path class="sp-area" d="${area}" fill="url(#spark-fill)"/>
+      <path class="sp-line" d="${line}" pathLength="1"/>
+      <circle class="sp-dot" cx="${pts[29][0].toFixed(1)}" cy="${pts[29][1].toFixed(1)}" r="4"/>
+    </svg>
+    <div class="wh-foot"><span>30 days ago</span><span class="wh-key"><i></i>5-day average</span><span>Today</span></div>` : `<div class="wh-empty" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<i style="height:${10 + ((i * 7) % 11) * 3}px"></i>`).join('')}</div>`}
+  </section>`;
+}
+
 function badgesHtml(stats) {
   const got = BADGES.filter((b) => state.badges[b.id]).length;
   return `<p class="fine">${got} of ${BADGES.length} unlocked. Tap one to see how to get it.</p>
@@ -1853,6 +1971,7 @@ function renderStats() {
         <div class="lv-sub">${fmtNum(L.need - L.into)} XP to level ${L.level + 1}, <span data-count="${prog.xp}">${fmtNum(prog.xp)}</span> XP in total</div>
       </div>
     </section>
+    ${weekHeroHtml(totals)}
     <div class="quad">
       ${quad('fire', 'flame', '#FF8A3D', prog.streak, 'Day streak')}
       ${quad('trophy', 'trophy', '#B88CFF', prog.best, 'Best streak')}
@@ -1927,7 +2046,7 @@ function renderSettings() {
     <button class="course-row" data-action="edit-course" data-id="${c.id}" style="--c:${c.color}">
       ${courseIcon(c, 'tile')}<span class="name">${esc(c.name)}</span>${c.archived ? '<span class="tag">Hidden</span>' : ''}${icon('chevron', 'chev')}
     </button>`).join('');
-  return `
+  return `<div class="page-settings">
     <header class="page-head"><h1 class="large-title">Settings</h1></header>
     <section class="group">
       <button class="ap-card glass" data-action="appearance">
@@ -1991,7 +2110,8 @@ function renderSettings() {
         <button class="nav-row" data-action="whats-new"><span class="rl">${tile('gift', '#C24BE8')}<span class="row-label">What’s new</span></span><span class="val">${APP_VERSION}${icon('chevron')}</span></button>
       </div>
     </section>
-    <p class="version">StudyQuest ${APP_VERSION}</p>`;
+    <p class="version">StudyQuest ${APP_VERSION}</p>
+  </div>`;
 }
 
 /* ---------------- Appearance ---------------- */
@@ -2070,26 +2190,15 @@ function timerRingHtml(t) {
   const size = 320, stroke = 14, cx = 160;
   const r = cx - stroke / 2 - 8;
   const C = 2 * Math.PI * r;
-  const ri = r - 24;
-  const Ci = 2 * Math.PI * ri;
   const seg = ringSegments(day, ringScale(key), cx, r, stroke, 'ts');
-  const running = !!t.runStart;
-  let inner;
-  if (t.mode !== 'free') {
-    inner = `<circle id="ts-phase" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 ${Ci.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/>`;
-  } else {
-    const secInMin = Math.floor(timerStudyMs(t, Date.now()) / 1000) % 60;
-    inner = `<g class="orbit${running ? '' : ' paused'}" style="animation-delay:-${secInMin}s">
-      <circle class="orbit-trail" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${(Ci - 70).toFixed(2)} 70 0" transform="rotate(-90 ${cx} ${cx})"/>
-      <circle class="orbit-dot" cx="${cx}" cy="${cx - ri}" r="5"/>
-    </g>`;
-  }
+  const now = Date.now();
+  const lit = t.mode === 'free' ? ((Math.floor(timerStudyMs(t, now) / 1000) % 60) + 1) / 60 : timerDisplay(t, now).frac;
+  const inner = ticksSvg(cx, r - stroke / 2 - 8, r - stroke / 2 - 14, r - stroke / 2 - 19, lit);
   return `<svg viewBox="0 0 ${size} ${size}" class="ring live${seg.done ? ' done' : ''}" aria-hidden="true">
     <defs>${glowFilter('ts')}<mask id="ts-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="${size}" height="${size}"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 26}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
     <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
     ${seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : ''}
     <g mask="url(#ts-mask)"><g id="ts-segs" data-cx="${cx}" data-r="${r}" data-stroke="${stroke}">${seg.html}</g></g>
-    <circle class="inner-track" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="5" data-ci="${Ci.toFixed(2)}"/>
     ${inner}
   </svg>`;
 }
@@ -2127,7 +2236,16 @@ function timerSheetHtml(t) {
   const filled = t.phase === 'break' ? ((t.phaseNo - 1) % every) + 1 : (t.phaseNo - 1) % every;
   const nowIdx = t.phase === 'study' && t.runStart ? filled : -1;
   const dots = pomo ? `<div class="ts-dots" aria-label="${filled} of ${every} pomodoros in this round">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? 'on' : ''}${i === nowIdx ? ' now' : ''}"></i>`).join('')}</div>` : '';
+  const motes = Array.from({ length: 14 }, (_, i) => {
+    // Golden-ratio spacing spreads the motes evenly without clumping
+    const x = (4 + ((i * 61.803) % 92)).toFixed(1);
+    const d = (10 + ((i * 3.7) % 7)).toFixed(1);
+    const dl = -(((i * 7.31) % 16)).toFixed(1);
+    const sz = (1.8 + ((i * 1.3) % 2.4)).toFixed(1);
+    return `<i style="--x:${x}%;--d:${d}s;--dl:${dl}s;--s:${sz}px"></i>`;
+  }).join('');
   return `
+    <div class="ts-motes" aria-hidden="true">${motes}</div>
     <div class="ts-top">
       <button class="icon-btn" data-action="timer-minimize" aria-label="Minimize timer">${icon('down')}</button>
       <button class="ts-course" data-action="switch-course" aria-label="Switch course">${courseIcon(c)}<span class="ts-name">${esc(c.name)}</span>${icon('swap')}</button>
@@ -2187,6 +2305,7 @@ function renderTimer() {
   sheet.style.setProperty('--c', c.color);
   mini.style.setProperty('--c', c.color);
   sheet.innerHTML = timerSheetHtml(t);
+  sheet.classList.toggle('is-paused', !t.runStart);
   sheet.classList.toggle('open', ui.timerOpen);
   sheet.setAttribute('aria-hidden', String(!ui.timerOpen));
   mini.hidden = ui.timerOpen || ui.tab === 'today';
@@ -2209,10 +2328,13 @@ function updateLive() {
   const day = buildDayTotals().get(key) || emptyDay();
   const segs = $('#ts-segs');
   if (segs) segs.innerHTML = ringSegments(day, ringScale(key), Number(segs.dataset.cx), Number(segs.dataset.r), Number(segs.dataset.stroke), 'ts').html;
-  const phase = $('#ts-phase');
-  if (phase) {
-    const Ci = Number($('#timer-sheet .inner-track').dataset.ci);
-    phase.setAttribute('stroke-dasharray', `${(d.frac * Ci).toFixed(2)} ${Ci.toFixed(2)}`);
+  const ticks = $$('#ts-ring .tick');
+  if (ticks.length) {
+    const lit = t.mode === 'free' ? (Math.floor(d.studied / 1000) % 60) + 1 : Math.round(d.frac * 60);
+    ticks.forEach((el, i) => {
+      el.classList.toggle('on', i < lit);
+      el.classList.toggle('cur', i === lit - 1 && !!t.runStart);
+    });
   }
   const note = $('[data-live="goal-note"]');
   const goal = dayGoal(key);

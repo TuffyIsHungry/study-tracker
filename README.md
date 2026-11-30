@@ -68,9 +68,11 @@ because deleting it also deletes its data.
 - **Streak freezes**: every 7 days of streak earns one (max 2). A missed day uses one automatically.
 - **Session notes**: after each session, rate your focus (1–5), pick what you did and add a note.
 - **Appearance**: Settings → Appearance: 10 themes, 14 accent colours, 12 backgrounds, 4 fonts.
+- **This week (Stats)**: your week so far against the same days of last week. The 30-day chart
+  shows each day as a bar, and the line is a 5-day average so the trend is easy to read.
 - **Course symbols**: pick a symbol per course when you add or edit it (Settings → Courses).
 - **Level frames**: bronze at level 5, silver at 10, gold at 15, platinum at 20, diamond at 30.
-- **Badges**: 17 achievements (streaks, goals, long sessions, total hours…). See them in Stats.
+- **Badges**: 19 achievements (streaks, goals, long sessions, total hours…). See them in Stats.
 - **Celebrations**: level ups, daily goals, streak milestones (3, 7, 14, 21, 30… days) and new badges
   each get their own screen with confetti.
 

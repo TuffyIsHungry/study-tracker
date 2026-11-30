@@ -1,7 +1,7 @@
 // StudyQuest service worker: makes the app open offline.
 // Network first (so updates show up right away), cache as fallback.
 // Bump the version when you change files, so old caches get cleaned up.
-const CACHE = 'studyquest-1.5.0';
+const CACHE = 'studyquest-1.6.0';
 const ASSETS = [
   './',
   './index.html',
