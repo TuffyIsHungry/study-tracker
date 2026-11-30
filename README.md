@@ -62,6 +62,9 @@ because deleting it also deletes its data.
   a bonus of 5 XP × streak length (max 100 XP). Level *L* starts at 50·L·(L−1) XP.
 - **Pomodoro**: when a focus block or a break ends, the timer waits for you to tap.
   Only focus time counts as study time.
+- **Badges**: 17 achievements (streaks, goals, long sessions, total hours…). See them in Stats.
+- **Celebrations**: level ups, daily goals, streak milestones (3, 7, 14, 21, 30… days) and new badges
+  each get their own screen with confetti.
 
 ## Files
 

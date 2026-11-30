@@ -1,11 +1,11 @@
 'use strict';
 
 /* =========================================================
-   StudyQuest: study timer, streaks, daily goals, XP.
+   StudyQuest: study timer, streaks, daily goals, XP, badges.
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -13,20 +13,49 @@ const XP_GOAL_BONUS = 50;      // reaching the daily goal
 const XP_STREAK_PER_DAY = 5;   // per day of streak, on each streak day
 const XP_STREAK_CAP = 100;     // max streak bonus per day
 const MIN_SESSION_MS = 60 * 1000;
+const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365];
 
 const COLORS = ['#6C9BFF', '#4CD7A0', '#FF7B7B', '#B88CFF', '#F27BC4', '#4FD1E8', '#FFB547', '#A3E36B', '#FF9F6B', '#9AA5C8'];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WD_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const TABS = ['today', 'stats', 'history', 'settings'];
 const TITLES = [
   [1, 'Freshman'], [3, 'Note taker'], [5, 'Problem solver'], [8, 'Lab regular'],
   [12, 'Scholar'], [16, 'Exam slayer'], [20, 'Theorem tamer'], [25, 'Professor'], [30, 'Legend'],
 ];
 
+// Badges: prog(stats) returns [current, target]
+const BADGES = [
+  { id: 'first', emoji: '🌱', name: 'First step', desc: 'Finish your first study session.', prog: (s) => [s.sessions, 1] },
+  { id: 'streak3', emoji: '🔥', name: 'Warming up', desc: 'Reach a 3-day streak.', prog: (s) => [s.best, 3] },
+  { id: 'streak7', emoji: '⚡', name: 'Week warrior', desc: 'Reach a 7-day streak.', prog: (s) => [s.best, 7] },
+  { id: 'streak14', emoji: '🚀', name: 'Unstoppable', desc: 'Reach a 14-day streak.', prog: (s) => [s.best, 14] },
+  { id: 'streak30', emoji: '👑', name: 'Habit formed', desc: 'Reach a 30-day streak.', prog: (s) => [s.best, 30] },
+  { id: 'goal5', emoji: '🎯', name: 'Goal getter', desc: 'Reach your daily goal on 5 days.', prog: (s) => [s.goalsHit, 5] },
+  { id: 'goal25', emoji: '🏹', name: 'Sharpshooter', desc: 'Reach your daily goal on 25 days.', prog: (s) => [s.goalsHit, 25] },
+  { id: 'focus90', emoji: '🧘', name: 'Deep focus', desc: 'Study 90 minutes in a single session.', prog: (s) => [Math.floor(s.longest / 60), 90] },
+  { id: 'day4h', emoji: '🏃', name: 'Marathon', desc: 'Study 4 hours in one day.', prog: (s) => [Math.floor(s.maxDay / 60), 240] },
+  { id: 'pomo4', emoji: '🍅', name: 'Tomato stack', desc: 'Finish 4 pomodoros in one session.', prog: (s) => [s.maxPomos, 4] },
+  { id: 'early', emoji: '🐦', name: 'Early bird', desc: 'Start a session before 8:00.', prog: (s) => [s.early ? 1 : 0, 1] },
+  { id: 'late', emoji: '🦉', name: 'Night owl', desc: 'Finish a session after 22:00.', prog: (s) => [s.late ? 1 : 0, 1] },
+  { id: 'mix3', emoji: '🎨', name: 'All-rounder', desc: 'Study 3 different courses in one day.', prog: (s) => [s.maxCourses, 3] },
+  { id: 'h10', emoji: '⏳', name: '10 hours', desc: 'Study 10 hours in total.', prog: (s) => [Math.floor(s.total / 3600), 10] },
+  { id: 'h50', emoji: '📚', name: 'Bookworm', desc: 'Study 50 hours in total.', prog: (s) => [Math.floor(s.total / 3600), 50] },
+  { id: 'h100', emoji: '💯', name: 'Centurion', desc: 'Study 100 hours in total.', prog: (s) => [Math.floor(s.total / 3600), 100] },
+  { id: 'lvl10', emoji: '⭐', name: 'Double digits', desc: 'Reach level 10.', prog: (s) => [s.level, 10] },
+];
+
 const ICONS = {
-  flame: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5c1.9 3.1 6 6 6 11a6 6 0 0 1-12 0c0-2.6 1.3-4.4 2.5-5.7.2 2 1.1 3.3 2.2 3.7-.5-3.2.1-6.1 1.3-9z"/></svg>',
   down: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  checkRing: '<svg class="check-ring" viewBox="0 0 48 48" fill="none" stroke="#2A1A00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="24" r="18" stroke-opacity=".35"/><path d="M16 24.5l5.5 5.5L32.5 18"/></svg>',
 };
+function flameSvg(lit, size = 1) {
+  return `<svg viewBox="0 0 24 24" class="flame-svg${lit ? ' lit' : ''}" style="--fs:${size}" aria-hidden="true">
+    <path class="f-outer" d="M12 2.5c1.9 3.1 6 6 6 11a6 6 0 0 1-12 0c0-2.6 1.3-4.4 2.5-5.7.2 2 1.1 3.3 2.2 3.7-.5-3.2.1-6.1 1.3-9z"/>
+    <path class="f-inner" d="M12.2 10.2c1 1.6 3 3.1 3 5.4a3.2 3.2 0 0 1-6.4 0c0-1.3.6-2.2 1.2-2.9.1 1 .6 1.6 1.1 1.8-.2-1.6.2-3 1.1-4.3z"/>
+  </svg>`;
+}
 
 /* ---------------- Small helpers ---------------- */
 
@@ -38,6 +67,8 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmtNum = (n) => Math.round(n).toLocaleString('en-US');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 function fmtDur(sec) {
   sec = Math.max(0, Math.floor(sec));
@@ -78,6 +109,7 @@ function relDay(key, long = false) {
   if (key === addDays(t, -1)) return 'Yesterday';
   return long ? fmtDayLong(key) : fmtDayShort(key);
 }
+function hashStr(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h); }
 
 /* ---------------- State ---------------- */
 
@@ -100,12 +132,16 @@ function defaultState() {
       dayStartHour: 4,
       keepAwake: true,
       sound: true,
+      haptics: true,
+      fancyBg: true,
       lastCourse: 'analysis',
       lastMode: 'free',
     },
-    days: {},       // dateKey -> {goal, streakMin}: settings frozen once the day is over
-    overrides: {},  // dateKey -> goal minutes for one specific day
-    celebrated: {}, // dateKey -> true once the goal confetti has played
+    days: {},             // dateKey -> {goal, streakMin}: settings frozen once the day is over
+    overrides: {},        // dateKey -> goal minutes for one specific day
+    celebrated: {},       // dateKey -> true once the goal celebration has played
+    streakCelebrated: {}, // dateKey -> true once "streak extended" has played
+    badges: {},           // badge id -> timestamp unlocked
     seenLevel: 1,
     installHintDismissed: false,
     timer: null,
@@ -121,6 +157,8 @@ function migrate(s) {
     days: s.days || {},
     overrides: s.overrides || {},
     celebrated: s.celebrated || {},
+    streakCelebrated: s.streakCelebrated || {},
+    badges: s.badges || {},
   };
 }
 
@@ -154,6 +192,7 @@ const ui = {
   editing: null,
   editColor: null,
   renderedTab: null,
+  enterTimer: null,
 };
 
 /* ---------------- Courses ---------------- */
@@ -215,7 +254,7 @@ function ensureFirstDay() {
 
 const emptyDay = () => ({ total: 0, count: 0, byCourse: {} });
 
-function buildDayTotals() {
+function buildDayTotals(includeTimer = true) {
   const map = new Map();
   const add = (key, cid, sec, n) => {
     let d = map.get(key);
@@ -228,7 +267,7 @@ function buildDayTotals() {
   };
   for (const s of state.sessions) add(dateKey(s.start), s.courseId, s.duration, 1);
   const t = state.timer;
-  if (t) add(dateKey(t.sessionStart), t.courseId, timerStudyMs(t, Date.now()) / 1000, 0);
+  if (t && includeTimer) add(dateKey(t.sessionStart), t.courseId, timerStudyMs(t, Date.now()) / 1000, 0);
   return map;
 }
 
@@ -273,6 +312,26 @@ function levelInfo(xp) {
   const base = xpForLevel(level);
   const next = xpForLevel(level + 1);
   return { level, title: titleFor(level), into: xp - base, need: next - base, pct: (xp - base) / (next - base) };
+}
+
+function badgeStats(totals, prog) {
+  const s = { sessions: state.sessions.length, total: 0, longest: 0, early: false, late: false, maxPomos: 0, maxDay: 0, goalsHit: 0, maxCourses: 0, best: prog.best, level: levelFromXp(prog.xp) };
+  for (const x of state.sessions) {
+    s.total += x.duration;
+    s.longest = Math.max(s.longest, x.duration);
+    s.maxPomos = Math.max(s.maxPomos, x.pomodoros || 0);
+    const sh = new Date(x.start).getHours();
+    const eh = new Date(x.end).getHours();
+    if (sh >= 4 && sh < 8) s.early = true;
+    if (eh >= 22 || eh < 4) s.late = true;
+  }
+  for (const [k, d] of totals) {
+    s.maxDay = Math.max(s.maxDay, d.total);
+    const g = dayGoal(k);
+    if (g > 0 && d.total >= g * 60) s.goalsHit += 1;
+    s.maxCourses = Math.max(s.maxCourses, Object.values(d.byCourse).filter((b) => b.sec >= 60).length);
+  }
+  return s;
 }
 
 /* ---------------- Timer ----------------
@@ -331,7 +390,7 @@ function timerDisplay(t, now) {
   return { clock: fmtClock(Math.ceil((len - el) / 1000) * 1000), studied, frac: el / len };
 }
 
-function startTimer() {
+function startTimer(btn) {
   const cid = defaultCourseId();
   if (!cid) return toast('Add a course in Settings first.');
   unlockAudio();
@@ -343,7 +402,28 @@ function startTimer() {
   ui.timerOpen = true;
   ui.lastMinute = 0;
   save();
-  renderAll();
+  renderView();
+  const sheet = $('#timer-sheet');
+  if (btn && sheet.animate && !reducedMotion()) {
+    // Grow the timer screen out of the Start button
+    const r = btn.getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    const R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    sheet.classList.add('reveal');
+    renderTimer();
+    const anim = sheet.animate(
+      [{ clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${R}px at ${x}px ${y}px)` }],
+      { duration: 700, easing: 'cubic-bezier(.65,0,.35,1)' }
+    );
+    const done = () => sheet.classList.remove('reveal');
+    anim.onfinish = done;
+    anim.oncancel = done;
+  } else {
+    renderTimer();
+  }
+  revealRing($('#timer-sheet svg.ring'), 300);
+  chime('start');
   updateWakeLock();
 }
 
@@ -398,6 +478,7 @@ function finishTimer() {
     toast('Session discarded');
     return;
   }
+  const before = computeProgress(buildDayTotals(false));
   const s = {
     id: uid(), courseId: t.courseId, start: t.sessionStart, end: now,
     duration: Math.round(ms / 1000), mode: t.mode, pomodoros: t.pomos || 0,
@@ -407,7 +488,14 @@ function finishTimer() {
   ensureFirstDay();
   save();
   afterTimerEnd();
-  toast(`Saved ${fmtDur(s.duration)} of ${courseOf(s.courseId).name}`);
+  const totals = buildDayTotals(false);
+  const after = computeProgress(totals);
+  const key = dateKey(s.start);
+  celebrate({
+    type: 'session', course: courseOf(s.courseId), sec: s.duration,
+    xp: after.xp - before.xp, before: levelInfo(before.xp), after: levelInfo(after.xp),
+    daySec: totals.get(key)?.total || 0, goal: dayGoal(key),
+  });
   checkCelebrations();
 }
 
@@ -431,17 +519,27 @@ function onPhaseEnd() {
   const t = state.timer;
   if (!t) return;
   if (t.phase === 'break') {
-    beep('done');
-    toast(`Pomodoro ${t.phaseNo} done. Take a ${breakMinutes(t)}-minute break.`);
+    chime('done');
+    toast(`🍅 Pomodoro ${t.phaseNo} done! Take a ${breakMinutes(t)}-minute break.`);
   } else {
-    beep('back');
-    toast('Break over. Ready for the next pomodoro?');
+    chime('back');
+    toast('⏰ Break over. Ready for the next one?');
   }
   renderTimer();
   renderView();
+  const sheet = $('#timer-sheet');
+  if (ui.timerOpen) {
+    sheet.classList.remove('flash');
+    void sheet.offsetWidth;
+    sheet.classList.add('flash');
+    if (t.phase === 'break') {
+      const box = $('.ts-ringbox')?.getBoundingClientRect();
+      if (box) confetti({ x: box.left + box.width / 2, y: box.top + box.height / 2, count: 70, colors: [courseOf(t.courseId).color, '#FFD584', '#FFFFFF'] });
+    }
+  }
 }
 
-/* ---------------- Sound, screen, celebrations ---------------- */
+/* ---------------- Sound, haptics, screen ---------------- */
 
 let audioCtx = null;
 function unlockAudio() {
@@ -450,23 +548,49 @@ function unlockAudio() {
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch { /* no audio */ }
 }
-function beep(kind) {
+function chime(kind) {
   if (!state.settings.sound || !audioCtx) return;
+  const tunes = {
+    start: [[523, 0], [784, 0.09]],
+    done: [[660, 0], [880, 0.16], [1100, 0.32]],
+    back: [[880, 0], [660, 0.18]],
+    goal: [[523, 0], [659, 0.12], [784, 0.24], [1047, 0.36]],
+    level: [[392, 0], [523, 0.1], [659, 0.2], [784, 0.3], [1047, 0.42], [1319, 0.56]],
+    badge: [[784, 0], [1175, 0.12]],
+  };
   try {
-    const notes = kind === 'done' ? [660, 880, 1100] : [880, 660];
-    notes.forEach((f, i) => {
+    for (const [f, at] of tunes[kind] || []) {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      const t0 = audioCtx.currentTime + i * 0.18;
-      o.type = 'sine';
+      const t0 = audioCtx.currentTime + at;
+      o.type = 'triangle';
       o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.18, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.45);
       o.connect(g).connect(audioCtx.destination);
       o.start(t0);
-      o.stop(t0 + 0.4);
-    });
+      o.stop(t0 + 0.5);
+    }
+  } catch { /* ignore */ }
+}
+
+// Haptics: Android has vibrate(); on iPhone (iOS 18+), tapping a hidden
+// switch control makes Safari play a short system haptic.
+function haptic() {
+  if (!state.settings.haptics) return;
+  try {
+    if (navigator.vibrate) { navigator.vibrate(8); return; }
+    const label = document.createElement('label');
+    label.ariaHidden = 'true';
+    label.style.display = 'none';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.setAttribute('switch', '');
+    label.appendChild(input);
+    document.head.appendChild(label);
+    label.click();
+    label.remove();
   } catch { /* ignore */ }
 }
 
@@ -484,23 +608,194 @@ async function updateWakeLock() {
   } catch { wakeLock = null; }
 }
 
-function confetti() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const box = document.createElement('div');
-  box.className = 'confetti';
-  const colors = [...activeCourses().map((c) => c.color), '#FFB547', '#FFD584'];
-  for (let i = 0; i < 80; i++) {
-    const p = document.createElement('i');
-    p.style.left = `${Math.random() * 100}vw`;
-    p.style.background = colors[i % colors.length];
-    p.style.animationDelay = `${Math.random() * 0.5}s`;
-    p.style.animationDuration = `${1.8 + Math.random() * 1.4}s`;
-    p.style.setProperty('--dx', `${(Math.random() * 2 - 1) * 90}px`);
-    p.style.setProperty('--rot', `${Math.random() * 900}deg`);
-    box.appendChild(p);
+/* ---------------- Motion helpers ---------------- */
+
+function confetti({ x = innerWidth / 2, y = innerHeight * 0.4, count = 140, colors } = {}) {
+  if (reducedMotion()) return;
+  const palette = colors || [...activeCourses().map((c) => c.color), '#FFB547', '#FFD584', '#FFFFFF'];
+  const canvas = document.createElement('canvas');
+  canvas.className = 'confetti-canvas';
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const parts = Array.from({ length: count }, () => {
+    const angle = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.5;
+    const speed = 5 + Math.random() * 11;
+    return {
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.35,
+      w: 5 + Math.random() * 6,
+      h: 8 + Math.random() * 8,
+      color: palette[Math.floor(Math.random() * palette.length)],
+      round: Math.random() < 0.3,
+      wobble: Math.random() * 10,
+    };
+  });
+  const start = performance.now();
+  const frame = (now) => {
+    const t = now - start;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    let alive = false;
+    for (const p of parts) {
+      p.vy += 0.32;
+      p.vx *= 0.985;
+      p.vy *= 0.985;
+      p.x += p.vx + Math.sin((t / 160) + p.wobble) * 0.6;
+      p.y += p.vy;
+      p.rot += p.vr;
+      if (p.y < innerHeight + 30) alive = true;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, 1.6 - t / 2600));
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      if (p.round) { ctx.beginPath(); ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2); ctx.fill(); }
+      else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.rot * 2)) + 2);
+      ctx.restore();
+    }
+    if (alive && t < 4200) requestAnimationFrame(frame);
+    else canvas.remove();
+  };
+  requestAnimationFrame(frame);
+}
+
+// Animate a number from 0 to data-count
+function countUp(el, delay = 0, dur = 1000) {
+  const to = Number(el.dataset.count);
+  const f = el.dataset.fmt === 'dur' ? fmtDur : fmtNum;
+  if (reducedMotion() || !to) { el.textContent = f(to); return; }
+  el.textContent = f(0);
+  let start = null;
+  const step = (ts) => {
+    if (start === null) start = ts + delay;
+    const p = Math.min(1, Math.max(0, (ts - start) / dur));
+    el.textContent = f(to * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// Sweep a ring in from zero
+function revealRing(svg, delay = 0) {
+  if (!svg || reducedMotion()) return;
+  const m = svg.querySelector('.ring-reveal');
+  if (!m || !m.animate) return;
+  const C = Number(m.dataset.c);
+  m.animate([{ strokeDashoffset: C }, { strokeDashoffset: 0 }], { duration: 1300, delay, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+}
+
+// Odometer-style clock: changed digits roll in
+function setClock(el, text) {
+  const prev = el.dataset.text || '';
+  if (prev === text) return;
+  el.dataset.text = text;
+  el.classList.add('clock');
+  el.classList.toggle('long', text.length > 5);
+  el.innerHTML = [...text].map((ch, i) => `<span class="d${prev[i] !== ch && prev.length === text.length ? ' roll' : ''}">${ch}</span>`).join('');
+}
+
+/* ---------------- Celebrations ---------------- */
+
+const celebQueue = [];
+let celebShowing = false;
+function celebrate(c) {
+  celebQueue.push(c);
+  if (!celebShowing) nextCelebration();
+}
+function nextCelebration() {
+  const el = $('#celebrate');
+  const c = celebQueue.shift();
+  if (!c) {
+    celebShowing = false;
+    el.classList.remove('open', 'closing');
+    return;
   }
-  document.body.appendChild(box);
-  setTimeout(() => box.remove(), 4000);
+  celebShowing = true;
+  el.classList.remove('closing');
+  el.style.setProperty('--c', c.color || c.course?.color || '#FFB547');
+  el.innerHTML = celebrationHtml(c);
+  el.classList.add('open');
+  $$('[data-count]', el).forEach((n, i) => countUp(n, 350 + i * 150, 1100));
+  const fill = $('.sum-fill', el);
+  if (fill) nextFrame().then(() => { fill.style.width = `${fill.dataset.to}%`; });
+  const card = $('.cb-card', el);
+  setTimeout(() => {
+    const r = card.getBoundingClientRect();
+    const big = c.type !== 'session';
+    confetti({ x: r.left + r.width / 2, y: r.top + 90, count: big ? 160 : 70, colors: c.type === 'session' ? [c.course.color, '#FFD584', '#FFFFFF'] : undefined });
+  }, 250);
+  chime({ level: 'level', goal: 'goal', streak: 'goal', badge: 'badge', session: 'badge' }[c.type]);
+}
+function closeCelebration() {
+  const el = $('#celebrate');
+  el.classList.add('closing');
+  setTimeout(nextCelebration, 230);
+}
+
+function celebrationHtml(c) {
+  const rays = '<div class="cb-rays"></div>';
+  const btn = (label) => `<button class="btn primary" data-action="celebrate-next">${label}</button>`;
+  if (c.type === 'level') {
+    return `<div class="cb-card">
+      <div class="cb-visual">${rays}<div class="cb-badge">${c.level}</div></div>
+      <div class="cb-kicker">Level up</div>
+      <h2>Level ${c.level}!</h2>
+      <p>You’re now a <b>${titleFor(c.level)}</b>. Keep stacking those hours.</p>
+      ${btn('Let’s go')}
+    </div>`;
+  }
+  if (c.type === 'goal') {
+    return `<div class="cb-card">
+      <div class="cb-visual">${rays}<div class="cb-badge gold">${ICONS.checkRing}</div></div>
+      <div class="cb-kicker">+${XP_GOAL_BONUS} XP</div>
+      <h2>Daily goal reached!</h2>
+      <p>${fmtDur(c.goal * 60)} done. Everything from here is bonus XP.</p>
+      ${btn('Keep going')}
+    </div>`;
+  }
+  if (c.type === 'streak') {
+    return `<div class="cb-card">
+      <div class="cb-visual">${rays}<div class="cb-badge ember">${flameSvg(true)}</div></div>
+      <div class="cb-kicker">Streak milestone</div>
+      <h2>${c.n}-day streak!</h2>
+      <p>${c.n} days in a row. Don’t break the chain now.</p>
+      ${btn('Keep it burning')}
+    </div>`;
+  }
+  if (c.type === 'badge') {
+    return `<div class="cb-card">
+      <div class="cb-visual">${rays}<div class="cb-badge round">${c.badge.emoji}</div></div>
+      <div class="cb-kicker">Badge unlocked</div>
+      <h2>${c.badge.name}</h2>
+      <p>${c.badge.desc}</p>
+      ${btn('Nice')}
+    </div>`;
+  }
+  // Session summary
+  const lvlUp = c.after.level > c.before.level;
+  const from = (c.before.pct * 100).toFixed(1);
+  const to = lvlUp ? 100 : (c.after.pct * 100).toFixed(1);
+  const dayLine = c.goal > 0
+    ? (c.daySec >= c.goal * 60 ? `Today: ${fmtDur(c.daySec)}, goal reached ✓` : `Today: ${fmtDur(c.daySec)} of ${fmtDur(c.goal * 60)}, ${fmtDur(c.goal * 60 - c.daySec)} to go`)
+    : `Today: ${fmtDur(c.daySec)} on a rest day`;
+  return `<div class="cb-card">
+    <div class="cb-kicker"><i class="dot" style="--c:${c.course.color}"></i>${esc(c.course.name)}</div>
+    <h2>Session saved</h2>
+    <div class="sum-big" data-count="${c.sec}" data-fmt="dur">${fmtDur(c.sec)}</div>
+    <div class="sum-xp">+<span data-count="${c.xp}">${fmtNum(c.xp)}</span> XP</div>
+    <div class="sum-level">
+      <div>Level ${c.before.level}${lvlUp ? ` → ${c.after.level}` : ''}</div>
+      <div class="lv-bar"><span class="sum-fill" style="width:${from}%" data-to="${to}"></span></div>
+    </div>
+    <p>${dayLine}</p>
+    ${btn('Nice')}
+  </div>`;
 }
 
 function checkCelebrations() {
@@ -509,22 +804,38 @@ function checkCelebrations() {
   const today = todayKey();
   const goal = dayGoal(today);
   const sec = totals.get(today)?.total || 0;
+  let changed = false;
+
   if (goal > 0 && sec >= goal * 60 && !state.celebrated[today]) {
     state.celebrated[today] = true;
-    save();
-    confetti();
-    toast(`Daily goal reached! +${XP_GOAL_BONUS} XP`);
+    changed = true;
+    celebrate({ type: 'goal', goal, color: '#FFB547' });
+  }
+  if (prog.todayCounts && !state.streakCelebrated[today]) {
+    state.streakCelebrated[today] = true;
+    changed = true;
+    if (STREAK_MILESTONES.includes(prog.streak)) celebrate({ type: 'streak', n: prog.streak, color: '#FF8A3D' });
+    else toast(prog.streak === 1 ? '🔥 Streak started! Come back tomorrow.' : `🔥 Streak extended: ${prog.streak} days`);
   }
   const level = levelFromXp(prog.xp);
   if (level > state.seenLevel) {
     state.seenLevel = level;
-    save();
-    confetti();
-    toast(`Level ${level}! You’re now a ${titleFor(level)}.`);
+    changed = true;
+    celebrate({ type: 'level', level, color: '#FFB547' });
   } else if (level < state.seenLevel) {
     state.seenLevel = level;
-    save();
+    changed = true;
   }
+
+  const savedTotals = buildDayTotals(false);
+  const stats = badgeStats(savedTotals, computeProgress(savedTotals));
+  const fresh = BADGES.filter((b) => { const [cur, target] = b.prog(stats); return cur >= target && !state.badges[b.id]; });
+  fresh.forEach((b) => { state.badges[b.id] = Date.now(); });
+  if (fresh.length) changed = true;
+  fresh.slice(0, 3).forEach((b) => celebrate({ type: 'badge', badge: b, color: '#B88CFF' }));
+  if (fresh.length > 3) toast(`🏅 ${fresh.length - 3} more badges unlocked. See Stats.`);
+
+  if (changed) save();
 }
 
 function afterGoalChange() {
@@ -550,32 +861,48 @@ function nextToast() {
   el.classList.add('show');
   setTimeout(() => {
     el.classList.remove('show');
-    setTimeout(nextToast, 350);
-  }, 2600);
+    setTimeout(nextToast, 400);
+  }, 2700);
 }
 
 /* ---------------- Shared pieces of UI ---------------- */
 
-function ringSvg(day, scaleSec, size = 260, stroke = 18) {
-  const cx = size / 2;
-  const r = cx - stroke / 2 - 8;
+// Ring segments (one per course), plus a glowing head at the end of the progress
+function ringSegments(day, scaleSec, cx, r, stroke, live) {
   const C = 2 * Math.PI * r;
   const entries = orderedEntries(day.byCourse);
   const gap = entries.length > 1 ? 3 : 0;
   let off = 0;
-  let segs = '';
+  let html = '';
+  let lastColor = null;
   for (const [c, b] of entries) {
     const len = Math.min((b.sec / scaleSec) * C, C - off);
     if (len <= 0) break;
     const drawn = Math.max(0.01, len - gap);
-    segs += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${c.color}" stroke-width="${stroke}" stroke-dasharray="${drawn.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/>`;
+    html += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${c.color}" stroke-width="${stroke}" stroke-dasharray="${drawn.toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/>`;
     off += len;
+    lastColor = c.color;
   }
-  const done = day.total >= scaleSec;
-  const halo = done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : '';
-  return `<svg viewBox="0 0 ${size} ${size}" class="ring${done ? ' done' : ''}" aria-hidden="true">
+  if (lastColor && off < C - 1) {
+    const a = (off / C) * 2 * Math.PI - Math.PI / 2;
+    const hx = cx + r * Math.cos(a);
+    const hy = cx + r * Math.sin(a);
+    html += `<g class="head" style="--hc:${lastColor}"><circle cx="${hx.toFixed(2)}" cy="${hy.toFixed(2)}" r="${stroke / 2}" fill="${lastColor}"/><circle class="head-core" cx="${hx.toFixed(2)}" cy="${hy.toFixed(2)}" r="${(stroke / 4.5).toFixed(2)}"/></g>`;
+  }
+  return { html, done: day.total >= scaleSec, live };
+}
+
+function ringSvg(day, scaleSec, { size = 260, stroke = 18, id = 'r', live = false } = {}) {
+  const cx = size / 2;
+  const r = cx - stroke / 2 - 8;
+  const C = 2 * Math.PI * r;
+  const seg = ringSegments(day, scaleSec, cx, r, stroke, live);
+  const halo = seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : '';
+  return `<svg viewBox="0 0 ${size} ${size}" class="ring${seg.done ? ' done' : ''}${live ? ' live' : ''}" aria-hidden="true">
+    <defs><mask id="${id}-mask"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 10}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
     <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
-    ${halo}${segs}
+    ${halo}
+    <g mask="url(#${id}-mask)">${seg.html}</g>
   </svg>`;
 }
 
@@ -607,15 +934,30 @@ function stepper({ key = '', field = '', value, step, min, max, fmt }) {
   </div>`;
 }
 
+function segmented(options, selected, action, attr) {
+  const idx = Math.max(0, options.findIndex(([v]) => v === selected));
+  return `<div class="segmented" role="radiogroup" style="--n:${options.length};--idx:${idx}">
+    <span class="seg-thumb" aria-hidden="true"></span>
+    ${options.map(([v, label]) => `<button class="${v === selected ? 'sel' : ''}" role="radio" aria-checked="${v === selected}" data-action="${action}" data-${attr}="${v}">${label}</button>`).join('')}
+  </div>`;
+}
+function moveSegmented(btn) {
+  const seg = btn.closest('.segmented');
+  const buttons = $$('button', seg);
+  const idx = buttons.indexOf(btn);
+  seg.style.setProperty('--idx', idx);
+  buttons.forEach((b) => { b.classList.toggle('sel', b === btn); b.setAttribute('aria-checked', String(b === btn)); });
+}
+
 const row = (label, control) => `<div class="row"><span class="row-label">${label}</span>${control}</div>`;
 const switchBtn = (key) => `<button class="switch" role="switch" aria-checked="${!!state.settings[key]}" data-action="toggle" data-key="${key}" aria-label="Toggle"></button>`;
 
-function sessionRow(s) {
+function sessionRow(s, i = 0) {
   const c = courseOf(s.courseId);
   const meta = [`${fmtTime(s.start)}–${fmtTime(s.end)}`];
-  if (s.pomodoros) meta.push(plural(s.pomodoros, 'pomodoro'));
+  if (s.pomodoros) meta.push(`${s.pomodoros} 🍅`);
   if (s.manual) meta.push('added by hand');
-  return `<button class="session-row" style="--c:${c.color}" data-action="edit-session" data-id="${s.id}">
+  return `<button class="session-row" style="--c:${c.color};--i:${Math.min(i, 10)}" data-action="edit-session" data-id="${s.id}">
     <span class="sr-bar"></span>
     <span class="sr-main"><span class="sr-name">${esc(c.name)}</span><span class="sr-meta">${meta.join(', ')}</span></span>
     <span class="sr-dur">${fmtDur(s.duration)}</span>
@@ -629,10 +971,33 @@ const isStandalone = () => window.navigator.standalone === true || matchMedia('(
 function streakHint(prog, today, sec) {
   const min = dayStreakMin(today) * 60;
   if (prog.todayCounts) return prog.streak > 1 ? 'Today counts. See you tomorrow.' : 'Streak started. Come back tomorrow.';
-  if (dayGoal(today) === 0) return `Rest day, your streak is safe. ${fmtDur(min - sec)} would still add a day.`;
+  if (dayGoal(today) === 0) return `Rest day, your streak is safe. ${fmtDur(Math.max(60, min - sec))} would still add a day.`;
   const left = Math.max(60, min - sec);
-  if (prog.streak > 0) return `Study ${fmtDur(left)} more today to keep it going.`;
+  if (prog.streak > 0) return `Study ${fmtDur(left)} more today to keep it alive.`;
   return sec > 0 ? `${fmtDur(left)} more today starts a streak.` : `Study ${fmtDur(min)} today to start a streak.`;
+}
+
+function nudge(totals, today) {
+  const sec = totals.get(today)?.total || 0;
+  const goal = dayGoal(today) * 60;
+  const yest = totals.get(addDays(today, -1))?.total || 0;
+  const pick = (list) => list[hashStr(today) % list.length];
+  if (state.timer && state.timer.runStart && state.timer.phase === 'study') return ['🎧', 'In the zone. Keep going.'];
+  if (goal === 0) return sec ? ['🌙', 'Rest day, and you still showed up. Respect.'] : ['🌙', 'Rest day. Recharge, you earned it.'];
+  if (sec === 0) {
+    return pick([
+      ['☀️', 'Fresh day. Start with one 25-minute block.'],
+      ['🚀', 'The first session is the hardest. Just start.'],
+      ['🎯', `${fmtDur(goal)} today. You’ve got this.`],
+      ['🧠', 'Future you will thank you. Start a session.'],
+    ]);
+  }
+  if (sec >= goal) return sec >= goal * 1.5 ? ['🏆', 'Way past your goal. Legendary.'] : ['🏆', 'Goal crushed. Anything more is bonus XP.'];
+  const left = Math.max(60, goal - sec);
+  if (yest > sec && yest - sec < left) return ['📈', `${fmtDur(Math.max(60, yest - sec))} more and you beat yesterday.`];
+  if (sec / goal >= 0.8) return ['🔥', `Almost there, only ${fmtDur(left)} left!`];
+  if (sec / goal >= 0.5) return ['💪', `Over halfway. ${fmtDur(left)} to go.`];
+  return ['✨', `Good start. ${fmtDur(left)} to go.`];
 }
 
 function renderToday() {
@@ -643,6 +1008,7 @@ function renderToday() {
   const goal = dayGoal(today);
   const L = levelInfo(prog.xp);
   const t = state.timer;
+  const running = !!(t && t.runStart && t.phase === 'study');
 
   let sub;
   let reached = false;
@@ -656,6 +1022,7 @@ function renderToday() {
   const legend = orderedEntries(day.byCourse)
     .map(([c, b]) => `<span style="--c:${c.color}"><i class="dot"></i>${esc(c.name)} ${fmtDur(b.sec)}</span>`)
     .join('');
+  const [nEmoji, nText] = nudge(totals, today);
 
   const install = !isStandalone() && !state.installHintDismissed
     ? `<div class="install"><p>Install it first: tap Share, then <b>Add to Home Screen</b>. The installed app keeps its own data, separate from Safari.</p><button data-action="dismiss-install">Got it</button></div>`
@@ -668,30 +1035,25 @@ function renderToday() {
     start = `<button class="active-session" style="--c:${c.color}" data-action="timer-open">
       <i class="dot"></i>
       <span class="as-main">${esc(c.name)}<small>${status}</small></span>
-      <span class="as-clock" data-live="clock">${timerDisplay(t, Date.now()).clock}</span>
+      <span class="as-clock" data-live="clock"></span>
     </button>`;
   } else {
     const courses = activeCourses();
     const cid = defaultCourseId();
     const mode = state.settings.lastMode;
-    const p = state.settings.pomodoro;
     start = courses.length ? `<section class="start">
       <h2>Start studying</h2>
       <div class="chips" role="radiogroup" aria-label="Course">
         ${courses.map((c) => `<button class="chip${c.id === cid ? ' sel' : ''}" style="--c:${c.color}" role="radio" aria-checked="${c.id === cid}" data-action="pick-course" data-id="${c.id}"><i class="dot"></i>${esc(c.name)}</button>`).join('')}
       </div>
-      <div class="segmented" role="radiogroup" aria-label="Timer mode">
-        <button class="${mode === 'free' ? 'sel' : ''}" role="radio" aria-checked="${mode === 'free'}" data-action="pick-mode" data-mode="free">Free timer</button>
-        <button class="${mode === 'pomodoro' ? 'sel' : ''}" role="radio" aria-checked="${mode === 'pomodoro'}" data-action="pick-mode" data-mode="pomodoro">Pomodoro</button>
-      </div>
-      <p class="mode-note">${mode === 'pomodoro'
-        ? `${p.work} min of focus, then a ${p.short} min break. Every ${p.every} pomodoros, a ${p.long} min break.`
-        : 'Counts up until you finish. Pause whenever you need.'}</p>
+      ${segmented([['free', 'Free timer'], ['pomodoro', 'Pomodoro 🍅']], mode, 'pick-mode', 'mode')}
+      <p class="mode-note">${modeNote(mode)}</p>
       <button class="btn primary" data-action="start">Start session</button>
     </section>` : `<section class="start"><h2>Start studying</h2><div class="list"><p class="empty">Add a course in Settings to start your first session.</p></div></section>`;
   }
 
   const todaySessions = state.sessions.filter((s) => dateKey(s.start) === today).sort((a, b) => b.start - a.start);
+  const flameSize = 1 + Math.min(prog.streak, 30) / 60;
 
   return `
     <header class="top">
@@ -703,16 +1065,17 @@ function renderToday() {
     </header>
     ${install}
     <button class="ring-wrap" data-action="edit-goal" aria-label="Studied ${fmtDur(day.total)} today. Change today's goal">
-      ${ringSvg(day, ringScale(today))}
+      ${ringSvg(day, ringScale(today), { id: 'today', live: running })}
       <span class="ring-center">
-        <span class="ring-big">${fmtDur(day.total)}</span>
+        <span class="ring-big" data-count="${Math.floor(day.total)}" data-fmt="dur">${fmtDur(day.total)}</span>
         <span class="ring-sub${reached ? ' reached' : ''}">${sub}</span>
         <span class="ring-hint">Tap to change today’s goal</span>
       </span>
     </button>
     <div class="legend">${legend}</div>
+    <p class="nudge"><span class="e">${nEmoji}</span>${nText}</p>
     <section class="streak${prog.todayCounts ? ' lit' : ''}">
-      <div class="flame">${ICONS.flame}</div>
+      <div class="flame">${flameSvg(prog.todayCounts, flameSize)}${prog.todayCounts ? '<span class="sparks"><i></i><i></i><i></i></span>' : ''}</div>
       <div>
         <div class="streak-num">${prog.streak > 0 ? `${prog.streak}-day streak` : 'No streak yet'}</div>
         <div class="streak-hint">${streakHint(prog, today, day.total)}</div>
@@ -725,6 +1088,13 @@ function renderToday() {
       <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : '<p class="empty">Nothing yet. Your first session will show up here.</p>'}</div>
       <button class="text-btn" data-action="add-session">Add a session by hand</button>
     </section>`;
+}
+
+function modeNote(mode) {
+  const p = state.settings.pomodoro;
+  return mode === 'pomodoro'
+    ? `${p.work} min of focus, then a ${p.short} min break. Every ${p.every} pomodoros, a ${p.long} min break.`
+    : 'Counts up until you finish. Pause whenever you need.';
 }
 
 /* ---------------- Stats ---------------- */
@@ -760,7 +1130,7 @@ function heatmapHtml(totals) {
       if (k === today) cls.push('today');
       if (k === ui.selectedDay) cls.push('sel');
       if (state.firstDay && k < state.firstDay && !sec) cls.push('before');
-      cells += `<button class="${cls.join(' ')}" data-action="select-day" data-key="${k}" aria-label="${fmtDayLong(k)}: ${fmtDur(sec)}"></button>`;
+      cells += `<button class="${cls.join(' ')}" style="--i:${w - (WEEKS - 14) > 0 ? w - (WEEKS - 14) : 0};--r:${r}" data-action="select-day" data-key="${k}" aria-label="${fmtDayLong(k)}: ${fmtDur(sec)}"></button>`;
     }
   }
   return `<div class="heatmap">
@@ -787,7 +1157,7 @@ function weekChartHtml(totals) {
   const today = todayKey();
   const keys = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const max = Math.max(3600, ...keys.map((k) => Math.max(totals.get(k)?.total || 0, dayGoal(k) * 60)));
-  const cols = keys.map((k) => {
+  const cols = keys.map((k, i) => {
     const d = totals.get(k) || emptyDay();
     const goal = dayGoal(k) * 60;
     const segs = orderedEntries(d.byCourse)
@@ -796,7 +1166,7 @@ function weekChartHtml(totals) {
     return `<div class="bar-col">
       <div class="bar-val">${d.total >= 60 ? fmtCompact(d.total) : ''}</div>
       <div class="bar-track">
-        <div class="bar-stack" style="height:${((d.total / max) * 100).toFixed(2)}%">${segs}</div>
+        <div class="bar-stack" style="--i:${i};height:${((d.total / max) * 100).toFixed(2)}%">${segs}</div>
         ${goal > 0 ? `<div class="goal-mark" style="bottom:${((goal / max) * 100).toFixed(2)}%"></div>` : ''}
       </div>
       <div class="bar-lbl${k === today ? ' today' : ''}">${WD_SHORT[weekdayIdx(k)][0]}</div>
@@ -805,7 +1175,7 @@ function weekChartHtml(totals) {
   return `<div class="chart">${cols.join('')}</div><p class="chart-note">Dashed lines are your daily goals.</p>`;
 }
 
-function courseBreakdownHtml(totals) {
+function courseBodyHtml(totals) {
   const today = todayKey();
   const period = ui.statsPeriod;
   let from;
@@ -829,16 +1199,14 @@ function courseBreakdownHtml(totals) {
   const entries = orderedEntries(agg).sort((a, b) => b[1].sec - a[1].sec);
   const max = entries.length ? entries[0][1].sec : 1;
   const label = { week: 'this week', month: 'this month', all: 'yet' }[period];
-  const seg = (p, name) => `<button class="${period === p ? 'sel' : ''}" data-action="period" data-period="${p}">${name}</button>`;
   return `
-    <div class="segmented three">${seg('week', 'Week')}${seg('month', 'Month')}${seg('all', 'All time')}</div>
     <div class="summary">
-      <div><b>${fmtDur(total)}</b><span>Total</span></div>
-      <div><b>${sessions}</b><span>Sessions</span></div>
-      <div><b>${fmtDur(total / days)}</b><span>Per day</span></div>
+      <div><b data-count="${Math.floor(total)}" data-fmt="dur">${fmtDur(total)}</b><span>Total</span></div>
+      <div><b data-count="${sessions}">${sessions}</b><span>Sessions</span></div>
+      <div><b data-count="${Math.floor(total / days)}" data-fmt="dur">${fmtDur(total / days)}</b><span>Per day</span></div>
     </div>
-    <div class="list">${entries.length ? entries.map(([c, b]) => `
-      <div class="cb-row" style="--c:${c.color}">
+    <div class="list">${entries.length ? entries.map(([c, b], i) => `
+      <div class="cb-row" style="--c:${c.color};--i:${i}">
         <div class="cb-top"><i class="dot"></i>${esc(c.name)}<b>${fmtDur(b.sec)}</b></div>
         <div class="cb-bar"><span style="width:${((b.sec / max) * 100).toFixed(1)}%"></span></div>
         <div class="cb-meta">${Math.round((b.sec / total) * 100)}% of your time, ${plural(b.n, 'session')}${b.n ? `, ${fmtDur(b.sec / b.n)} on average` : ''}</div>
@@ -846,11 +1214,27 @@ function courseBreakdownHtml(totals) {
     </div>`;
 }
 
+function badgesHtml(stats) {
+  const got = BADGES.filter((b) => state.badges[b.id]).length;
+  return `<p class="fine">${got} of ${BADGES.length} unlocked. Tap one to see how to get it.</p>
+    <div class="badges">${BADGES.map((b, i) => {
+      const unlocked = !!state.badges[b.id];
+      const [cur, target] = b.prog(stats);
+      return `<button class="badge${unlocked ? ' got' : ''}" style="--i:${i}" data-action="badge" data-id="${b.id}">
+        <span class="b-icon">${b.emoji}</span>
+        <span class="b-name">${b.name}</span>
+        ${unlocked ? '' : `<span class="b-prog"><span style="width:${Math.min(100, (cur / target) * 100).toFixed(0)}%"></span></span>`}
+      </button>`;
+    }).join('')}</div>`;
+}
+
 function renderStats() {
   const totals = buildDayTotals();
   const prog = computeProgress(totals);
   const L = levelInfo(prog.xp);
   const sel = ui.selectedDay || todayKey();
+  const saved = buildDayTotals(false);
+  const stats = badgeStats(saved, computeProgress(saved));
   return `
     <header class="page-head"><h1>Stats</h1></header>
     <section class="level-card">
@@ -858,12 +1242,12 @@ function renderStats() {
       <div class="lv-info">
         <div class="lv-title">${L.title}</div>
         <div class="lv-bar"><span style="width:${(L.pct * 100).toFixed(1)}%"></span></div>
-        <div class="lv-sub">${fmtNum(L.need - L.into)} XP to level ${L.level + 1}, ${fmtNum(prog.xp)} XP in total</div>
+        <div class="lv-sub">${fmtNum(L.need - L.into)} XP to level ${L.level + 1}, <span data-count="${prog.xp}">${fmtNum(prog.xp)}</span> XP in total</div>
       </div>
     </section>
     <div class="duo">
-      <div class="stat"><b>${prog.streak}</b><span>Day streak</span></div>
-      <div class="stat"><b>${prog.best}</b><span>Best streak</span></div>
+      <div class="stat"><b><span data-count="${prog.streak}">${prog.streak}</span><span class="e">🔥</span></b><span>Day streak</span></div>
+      <div class="stat"><b><span data-count="${prog.best}">${prog.best}</span><span class="e">🏆</span></b><span>Best streak</span></div>
     </div>
     <section class="group">
       <h2>Last 6 months</h2>
@@ -876,7 +1260,12 @@ function renderStats() {
     </section>
     <section class="group">
       <h2>By course</h2>
-      ${courseBreakdownHtml(totals)}
+      ${segmented([['week', 'Week'], ['month', 'Month'], ['all', 'All time']], ui.statsPeriod, 'period', 'period')}
+      <div id="cb-body">${courseBodyHtml(totals)}</div>
+    </section>
+    <section class="group">
+      <h2>Badges</h2>
+      ${badgesHtml(stats)}
     </section>
     <section class="group">
       <h2>How XP works</h2>
@@ -896,6 +1285,7 @@ function renderHistory() {
   let body = '';
   const cutoff = addDays(todayKey(), -ui.historyDays);
   let hidden = 0;
+  let n = 0;
   for (const [k, list] of groups) {
     if (k < cutoff) { hidden += list.length; continue; }
     const total = list.reduce((sum, s) => sum + s.duration, 0);
@@ -903,7 +1293,7 @@ function renderHistory() {
     const reached = goal > 0 && total >= goal * 60;
     body += `<section class="day-group">
       <div class="day-head"><h3>${relDay(k)}</h3><span class="${reached ? 'ok' : ''}">${fmtDur(total)}${goal > 0 ? ` / ${fmtDur(goal * 60)}` : ''}${reached ? ' ✓' : ''}</span></div>
-      <div class="list">${list.map(sessionRow).join('')}</div>
+      <div class="list">${list.map((s) => sessionRow(s, n++)).join('')}</div>
     </section>`;
   }
   return `
@@ -947,10 +1337,18 @@ function renderSettings() {
       <h2>Timer</h2>
       <div class="list">
         ${row('Keep the screen on while studying', switchBtn('keepAwake'))}
-        ${row('Sound when a pomodoro or break ends', switchBtn('sound'))}
+        ${row('Sounds', switchBtn('sound'))}
         ${row('New day starts at', stepper({ key: 'dayStartHour', value: s.dayStartHour, step: 1, min: 0, max: 6, fmt: 'hour' }))}
       </div>
       <p class="fine" style="margin-top:8px">Sessions before this hour count for the day before, so a late night stays one day.</p>
+    </section>
+    <section class="group">
+      <h2>Look and feel</h2>
+      <div class="list">
+        ${row('Haptic feedback', switchBtn('haptics'))}
+        ${row('Animated background', switchBtn('fancyBg'))}
+      </div>
+      <p class="fine" style="margin-top:8px">Turn off the animated background to save a little battery.</p>
     </section>
     <section class="group">
       <h2>Courses</h2>
@@ -970,6 +1368,36 @@ function renderSettings() {
 
 /* ---------------- Timer screen ---------------- */
 
+function timerRingHtml(t) {
+  const key = dateKey(t.sessionStart);
+  const day = buildDayTotals().get(key) || emptyDay();
+  const size = 320, stroke = 14, cx = 160;
+  const r = cx - stroke / 2 - 8;
+  const C = 2 * Math.PI * r;
+  const ri = r - 24;
+  const Ci = 2 * Math.PI * ri;
+  const seg = ringSegments(day, ringScale(key), cx, r, stroke, true);
+  const running = !!t.runStart;
+  let inner;
+  if (t.mode === 'pomodoro') {
+    inner = `<circle id="ts-phase" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 ${Ci.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/>`;
+  } else {
+    const secInMin = Math.floor(timerStudyMs(t, Date.now()) / 1000) % 60;
+    inner = `<g class="orbit${running ? '' : ' paused'}" style="animation-delay:-${secInMin}s">
+      <circle class="orbit-trail" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 ${(Ci - 70).toFixed(2)} 70 0" transform="rotate(-90 ${cx} ${cx})"/>
+      <circle class="orbit-dot" cx="${cx}" cy="${cx - ri}" r="5"/>
+    </g>`;
+  }
+  return `<svg viewBox="0 0 ${size} ${size}" class="ring live${seg.done ? ' done' : ''}" aria-hidden="true">
+    <defs><mask id="ts-mask"><circle class="ring-reveal" data-c="${C.toFixed(2)}" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#fff" stroke-width="${stroke + 10}" stroke-dasharray="${C.toFixed(2)} ${C.toFixed(2)}" transform="rotate(-90 ${cx} ${cx})"/></mask></defs>
+    <circle class="ring-track" cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke-width="${stroke}"/>
+    ${seg.done ? `<circle class="halo" cx="${cx}" cy="${cx}" r="${r + stroke / 2 + 5}" fill="none" stroke-width="2.5"/>` : ''}
+    <g mask="url(#ts-mask)"><g id="ts-segs" data-cx="${cx}" data-r="${r}" data-stroke="${stroke}">${seg.html}</g></g>
+    <circle class="inner-track" cx="${cx}" cy="${cx}" r="${ri}" fill="none" stroke-width="5" data-ci="${Ci.toFixed(2)}"/>
+    ${inner}
+  </svg>`;
+}
+
 function timerSheetHtml(t) {
   const c = courseOf(t.courseId);
   const pomo = t.mode === 'pomodoro';
@@ -978,7 +1406,7 @@ function timerSheetHtml(t) {
   let note = '';
   let main;
   if (t.waiting && t.phase === 'break') {
-    phase = `Pomodoro ${t.phaseNo} done`;
+    phase = `Pomodoro ${t.phaseNo} done 🎉`;
     note = `Take a ${breakMinutes(t)}-minute ${isLongBreak(t) ? 'long ' : ''}break. Breaks don’t count as study time.`;
     main = `<button class="btn primary" data-action="resume">Start break</button><button class="btn soft" data-action="skip-break">Skip break</button>`;
   } else if (t.waiting) {
@@ -989,26 +1417,27 @@ function timerSheetHtml(t) {
     phase = 'Paused';
     main = '<button class="btn primary" data-action="resume">Resume</button>';
   } else {
-    phase = pomo ? (t.phase === 'study' ? `Pomodoro ${t.phaseNo}` : isLongBreak(t) ? 'Long break' : 'Short break') : 'Studying';
+    phase = pomo ? (t.phase === 'study' ? `Pomodoro ${t.phaseNo}` : isLongBreak(t) ? 'Long break ☕' : 'Short break ☕') : 'Studying';
     main = t.phase === 'break'
       ? '<button class="btn soft" data-action="skip-break">End break early</button>'
       : '<button class="btn soft" data-action="pause">Pause</button>';
   }
   const filled = t.phase === 'break' ? ((t.phaseNo - 1) % every) + 1 : (t.phaseNo - 1) % every;
-  const dots = pomo ? `<div class="ts-dots" aria-label="${filled} of ${every} pomodoros in this round">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  const nowIdx = t.phase === 'study' && t.runStart ? filled : -1;
+  const dots = pomo ? `<div class="ts-dots" aria-label="${filled} of ${every} pomodoros in this round">${Array.from({ length: every }, (_, i) => `<i class="${i < filled ? 'on' : ''}${i === nowIdx ? ' now' : ''}"></i>`).join('')}</div>` : '';
   return `
     <div class="ts-top">
       <button class="icon-btn" data-action="timer-minimize" aria-label="Minimize timer">${ICONS.down}</button>
       <span class="ts-course"><i class="dot" style="--c:${c.color}"></i>${esc(c.name)}</span>
       <span class="spacer"></span>
     </div>
-    <div class="ts-body">
+    <div class="ts-body${t.runStart ? '' : ' paused'}">
       <div class="ts-ringbox">
-        <div id="ts-ring"></div>
+        <div class="ts-glow"></div>
+        <div id="ts-ring">${timerRingHtml(t)}</div>
         <div class="ts-center">
           <div class="ts-phase">${phase}</div>
           <div class="ts-clock" data-live="clock"></div>
-          ${pomo ? '<div class="ts-phasebar"><span data-live="phase-bar"></span></div>' : ''}
         </div>
       </div>
       ${dots}
@@ -1041,8 +1470,8 @@ function renderTimer() {
   sheet.classList.toggle('open', ui.timerOpen);
   sheet.setAttribute('aria-hidden', String(!ui.timerOpen));
   mini.hidden = ui.timerOpen || ui.tab === 'today';
-  const state2 = t.waiting ? 'Ready' : !t.runStart ? 'Paused' : t.phase === 'break' ? 'Break' : '';
-  mini.innerHTML = `<i class="dot" style="--c:${c.color}"></i><span>${esc(c.name)}</span><span class="mini-clock" data-live="clock"></span>${state2 ? `<span class="mini-state">${state2}</span>` : ''}`;
+  const label = t.waiting ? 'Ready' : !t.runStart ? 'Paused' : t.phase === 'break' ? 'Break' : '';
+  mini.innerHTML = `<i class="dot" style="--c:${c.color}"></i><span>${esc(c.name)}</span><span class="mini-clock" data-live="clock"></span>${label ? `<span class="mini-state">${label}</span>` : ''}`;
   lockScroll();
   updateLive();
 }
@@ -1052,23 +1481,25 @@ function updateLive() {
   if (!t) return;
   const now = Date.now();
   const d = timerDisplay(t, now);
-  $$('[data-live="clock"]').forEach((e) => {
-    e.textContent = d.clock;
-    e.classList.toggle('long', d.clock.length > 5);
-  });
+  $$('[data-live="clock"]').forEach((e) => setClock(e, d.clock));
   const studied = $('[data-live="studied"]');
   if (studied) studied.textContent = `${fmtDur(d.studied / 1000)} studied this session`;
-  const bar = $('[data-live="phase-bar"]');
-  if (bar) bar.style.transform = `scaleX(${d.frac.toFixed(4)})`;
-  if (ui.timerOpen) {
-    const key = dateKey(t.sessionStart);
-    const day = buildDayTotals().get(key) || emptyDay();
-    const ring = $('#ts-ring');
-    if (ring) ring.innerHTML = ringSvg(day, ringScale(key), 320, 14);
-    const note = $('[data-live="goal-note"]');
-    const goal = dayGoal(key);
-    if (note) note.textContent = goal > 0 ? `${fmtDur(day.total)} of your ${fmtDur(goal * 60)} goal today` : `${fmtDur(day.total)} today (rest day)`;
+  if (!ui.timerOpen) return;
+  const key = dateKey(t.sessionStart);
+  const day = buildDayTotals().get(key) || emptyDay();
+  const segs = $('#ts-segs');
+  if (segs) {
+    const seg = ringSegments(day, ringScale(key), Number(segs.dataset.cx), Number(segs.dataset.r), Number(segs.dataset.stroke), true);
+    segs.innerHTML = seg.html;
   }
+  const phase = $('#ts-phase');
+  if (phase) {
+    const Ci = Number($('#timer-sheet .inner-track').dataset.ci);
+    phase.setAttribute('stroke-dasharray', `${(d.frac * Ci).toFixed(2)} ${Ci.toFixed(2)}`);
+  }
+  const note = $('[data-live="goal-note"]');
+  const goal = dayGoal(key);
+  if (note) note.textContent = goal > 0 ? `${fmtDur(day.total)} of your ${fmtDur(goal * 60)} goal today` : `${fmtDur(day.total)} today (rest day)`;
 }
 
 /* ---------------- Sheets ---------------- */
@@ -1188,6 +1619,21 @@ function openCourseSheet(id) {
     ${id && used ? '<p class="fine" style="margin-top:8px;text-align:center">This course has sessions, so you can hide it but not delete it. Its stats stay.</p>' : ''}`);
 }
 
+function openBadgeSheet(id) {
+  const b = BADGES.find((x) => x.id === id);
+  if (!b) return;
+  const saved = buildDayTotals(false);
+  const [cur, target] = b.prog(badgeStats(saved, computeProgress(saved)));
+  const when = state.badges[id];
+  openSheet(`<div class="sheet-center">
+    <div class="b-icon badge-big" style="${when ? '' : 'filter:grayscale(1);opacity:.5'}">${b.emoji}</div>
+    <h2>${b.name}</h2>
+    <p class="fine" style="margin:0 auto 10px">${b.desc}</p>
+    <p class="fine" style="margin:0 auto">${when ? `Unlocked ${relDay(dateKey(when), true).toLowerCase() === 'today' ? 'today' : `on ${fmtDayLong(dateKey(when))}`} 🎉` : `Progress: ${Math.min(cur, target)} / ${target}`}</p>
+    <div class="sheet-actions"><button class="btn ghost" data-action="close-sheet">Close</button></div>
+  </div>`);
+}
+
 /* ---------------- Backup ---------------- */
 
 async function exportData() {
@@ -1229,6 +1675,7 @@ function onImportFile(e) {
     ui.timerOpen = false;
     ensureFirstDay();
     save();
+    applyLook();
     renderAll();
     toast('Backup imported');
   });
@@ -1241,6 +1688,7 @@ function eraseAll() {
   state.firstDay = todayKey();
   ui.timerOpen = false;
   save();
+  applyLook();
   renderAll();
   updateWakeLock();
   toast('All data erased');
@@ -1248,26 +1696,49 @@ function eraseAll() {
 
 /* ---------------- Rendering ---------------- */
 
-function renderView() {
+function renderView({ animate = false, dir = 0 } = {}) {
   const view = $('#view');
   const sameTab = ui.renderedTab === ui.tab;
   const hm = $('.heatmap-scroll');
   const prevScroll = sameTab && hm ? hm.scrollLeft : null;
   const fn = { today: renderToday, stats: renderStats, history: renderHistory, settings: renderSettings }[ui.tab];
+  clearTimeout(ui.enterTimer);
+  view.classList.remove('enter');
   view.innerHTML = fn();
   ui.renderedTab = ui.tab;
   const newHm = $('.heatmap-scroll');
   if (newHm) newHm.scrollLeft = prevScroll ?? newHm.scrollWidth;
+  if (state.timer) $$('[data-live="clock"]', view).forEach((e) => setClock(e, timerDisplay(state.timer, Date.now()).clock));
+
+  if (animate && !reducedMotion()) {
+    void view.offsetWidth;
+    view.classList.add('enter');
+    ui.enterTimer = setTimeout(() => view.classList.remove('enter'), 2200);
+    if (view.animate) {
+      view.animate(
+        [{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }],
+        { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }
+      );
+    }
+    $$('[data-count]', view).forEach((el, i) => countUp(el, 120 + i * 60));
+    revealRing($('svg.ring', view), 120);
+  }
 }
 
 function renderTabbar() {
+  const idx = TABS.indexOf(ui.tab);
+  $('#tabbar').style.setProperty('--idx', idx);
   $$('#tabbar button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === ui.tab));
 }
 
-function renderAll() {
-  renderView();
+function renderAll(opts) {
+  renderView(opts);
   renderTabbar();
   renderTimer();
+}
+
+function applyLook() {
+  document.body.classList.toggle('calm', !state.settings.fancyBg);
 }
 
 /* ---------------- Actions ---------------- */
@@ -1279,25 +1750,47 @@ function setByPath(obj, path, val) {
   o[parts[parts.length - 1]] = val;
 }
 
+const HAPTIC_ACTIONS = new Set(['tab', 'pick-course', 'pick-mode', 'start', 'pause', 'resume', 'skip-break', 'finish', 'step', 'toggle', 'select-day', 'period', 'celebrate-next', 'timer-open', 'timer-minimize', 'pick-color', 'badge']);
+
 const actions = {
   tab(el) {
-    ui.tab = el.dataset.tab;
+    const next = el.dataset.tab;
+    if (next === ui.tab) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const dir = Math.sign(TABS.indexOf(next) - TABS.indexOf(ui.tab));
+    ui.tab = next;
     if (ui.tab === 'stats') ui.selectedDay = todayKey();
-    renderView();
+    window.scrollTo(0, 0);
+    renderView({ animate: true, dir });
     renderTabbar();
     renderTimer();
-    window.scrollTo(0, 0);
+    const icon = $(`#tabbar [data-tab="${next}"] svg`);
+    if (icon) { icon.classList.remove('pop'); void icon.getBoundingClientRect(); icon.classList.add('pop'); }
   },
-  'pick-course'(el) { state.settings.lastCourse = el.dataset.id; save(); renderView(); },
-  'pick-mode'(el) { state.settings.lastMode = el.dataset.mode; save(); renderView(); },
-  start: startTimer,
-  'timer-open'() { ui.timerOpen = true; renderTimer(); },
+  'pick-course'(el) {
+    state.settings.lastCourse = el.dataset.id;
+    save();
+    $$('.chip').forEach((c) => { const on = c === el; c.classList.toggle('sel', on); c.setAttribute('aria-checked', String(on)); });
+  },
+  'pick-mode'(el) {
+    state.settings.lastMode = el.dataset.mode;
+    save();
+    moveSegmented(el);
+    const note = $('.mode-note');
+    if (note) note.textContent = modeNote(el.dataset.mode);
+  },
+  start: (el) => startTimer(el),
+  'timer-open'() {
+    ui.timerOpen = true;
+    renderTimer();
+    revealRing($('#timer-sheet svg.ring'), 200);
+  },
   'timer-minimize'() { ui.timerOpen = false; renderTimer(); renderView(); },
   pause: pauseTimer,
   resume: resumeTimer,
   'skip-break': skipBreak,
   finish: finishTimer,
   discard: discardTimer,
+  'celebrate-next': closeCelebration,
 
   'edit-goal': openGoalSheet,
   'save-goal'() {
@@ -1308,8 +1801,8 @@ const actions = {
     afterGoalChange();
     save();
     closeSheet();
-    renderView();
-    toast(v === 0 ? 'Today is a rest day' : `Today’s goal: ${fmtDur(v * 60)}`);
+    renderView({ animate: true });
+    toast(v === 0 ? '🌙 Today is a rest day' : `🎯 Today’s goal: ${fmtDur(v * 60)}`);
     checkCelebrations();
   },
   'reset-goal'() {
@@ -1317,7 +1810,7 @@ const actions = {
     afterGoalChange();
     save();
     closeSheet();
-    renderView();
+    renderView({ animate: true });
     checkCelebrations();
   },
 
@@ -1326,7 +1819,11 @@ const actions = {
     const step = Number(box.dataset.step);
     const v = Math.min(Number(box.dataset.max), Math.max(Number(box.dataset.min), Number(box.dataset.value) + Number(el.dataset.dir) * step));
     box.dataset.value = v;
-    box.querySelector('.stepper-val').textContent = fmtStep(box.dataset.fmt, v);
+    const val = box.querySelector('.stepper-val');
+    val.textContent = fmtStep(box.dataset.fmt, v);
+    val.classList.remove('bump');
+    void val.offsetWidth;
+    val.classList.add('bump');
     if (box.dataset.key) {
       snapshotPastDays();
       setByPath(state.settings, box.dataset.key, v);
@@ -1341,6 +1838,7 @@ const actions = {
     el.setAttribute('aria-checked', String(state.settings[k]));
     save();
     if (k === 'keepAwake') updateWakeLock();
+    if (k === 'fancyBg') applyLook();
   },
 
   'add-session'() { openSessionSheet(null); },
@@ -1397,8 +1895,20 @@ const actions = {
   },
 
   'more-history'() { ui.historyDays += 60; renderView(); },
-  period(el) { ui.statsPeriod = el.dataset.period; renderView(); },
+  period(el) {
+    ui.statsPeriod = el.dataset.period;
+    moveSegmented(el);
+    const body = $('#cb-body');
+    if (body) {
+      body.innerHTML = courseBodyHtml(buildDayTotals());
+      $$('[data-count]', body).forEach((n, i) => countUp(n, i * 60, 700));
+      if (!reducedMotion()) {
+        $$('.cb-bar span', body).forEach((s, i) => s.animate && s.animate([{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 800, delay: i * 70, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+      }
+    }
+  },
   'select-day'(el) { ui.selectedDay = el.dataset.key; renderView(); },
+  badge(el) { openBadgeSheet(el.dataset.id); },
   'close-sheet': closeSheet,
   export: exportData,
   import() { $('#import-file').click(); },
@@ -1435,13 +1945,16 @@ function init() {
   save();
   ui.lastDay = todayKey();
   ui.selectedDay = todayKey();
+  applyLook();
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');
     if (!el) return;
-    const fn = actions[el.dataset.action];
+    const name = el.dataset.action;
+    const fn = actions[name];
     if (fn) {
       e.preventDefault();
+      if (HAPTIC_ACTIONS.has(name)) haptic();
       fn(el, e);
     }
   });
@@ -1451,7 +1964,9 @@ function init() {
     updateWakeLock();
   });
 
-  renderAll();
+  renderAll({ animate: true });
+  if (state.timer && ui.timerOpen) revealRing($('#timer-sheet svg.ring'), 200);
+  setTimeout(checkCelebrations, 1400);
   setInterval(tick, 1000);
   updateWakeLock();
 
