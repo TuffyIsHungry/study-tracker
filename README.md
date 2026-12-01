@@ -62,6 +62,8 @@ because deleting it also deletes its data.
   a bonus of 5 XP × streak length (max 100 XP). Level *L* starts at 50·L·(L−1) XP.
 - **Pomodoro**: when a focus block or a break ends, the timer waits for you to tap.
   Only focus time counts as study time.
+- **Starting a session**: tap the play button in the middle of the tab bar, pick a timer, then a course.
+  While a session runs, that button shows the clock; tap it to open the timer.
 - **Timer modes**: Free (counts up), Pomodoro, and Countdown (pick a length, +10 min when time's up).
   Tap the course name on the timer to switch course; the time so far is saved to the first course.
 - **Weekly goal**: set in Settings, +100 XP each week you reach it.

@@ -5,7 +5,7 @@
    All data lives in localStorage on the phone.
    ========================================================= */
 
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const STORE_KEY = 'studyquest.v1';
 
 // XP rules (shown to the user on the Stats screen)
@@ -219,6 +219,10 @@ const BADGES = [
 ];
 
 const CHANGELOG = [
+  { v: '1.6.1', items: [
+    { icon: 'play', c: '#E09A1C', t: 'One button to start', d: 'Every session now starts from the play button in the middle of the tab bar, so Today stays clean.' },
+    { icon: 'timer', c: '#8B6CF0', t: 'A live button', d: 'While you study, the button turns your course colour and shows the clock, with a ring that fills as the seconds go by.' },
+  ] },
   { v: '1.6.0', items: [
     { icon: 'clock', c: '#E09A1C', t: 'A new ring', d: 'Watch-style ticks light up as you study, and a warm glow grows as you get closer to your goal.' },
     { icon: 'flame', c: '#FF6A2B', t: 'Your week in flames', d: 'The streak card shows the last 7 days: lit, frozen, resting or still to do.' },
@@ -1612,6 +1616,7 @@ function renderToday() {
   const ringP = Math.min(1, day.total / ringScale(today));
 
   const legend = orderedEntries(day.byCourse)
+    .filter(([, b]) => b.sec >= 60)
     .map(([c, b]) => `<span>${courseIcon(c)}${esc(c.name)} <b>${fmtDur(b.sec)}</b></span>`)
     .join('');
   const [nIcon, nText] = nudge(totals, today);
@@ -1642,24 +1647,11 @@ function renderToday() {
       <span class="wk-bar"><span style="width:${Math.min(100, (wsum / (wg * 60)) * 100).toFixed(1)}%"></span></span>
     </div>` : '';
 
-  let start;
-  if (t) {
-    const c = courseOf(t.courseId);
-    const status = t.waiting ? 'Waiting for you' : t.runStart ? (t.phase === 'break' ? 'On a break' : 'Studying now') : 'Paused';
-    start = `<button class="active-session" style="--c:${c.color}" data-action="timer-open">
-      ${courseIcon(c, 'tile')}
-      <span class="as-main">${esc(c.name)}<small><i class="dot"></i>${status}</small></span>
-      <span class="as-clock" data-live="clock"></span>
+  // Starting a session only happens from the button in the tab bar
+  const setup = activeCourses().length ? '' : `<button class="setup-card glass" data-action="add-course">
+      <span class="sc-ic">${icon('plus')}</span>
+      <span><b>Add your first course</b><small>Then tap the play button below to start studying.</small></span>
     </button>`;
-  } else {
-    const mode = state.settings.lastMode;
-    start = activeCourses().length ? `<section class="start">
-      <h2>Start studying</h2>
-      ${segmented(MODES, mode, 'pick-mode', 'mode')}
-      <div class="mode-detail">${modeDetail(mode)}</div>
-      ${courseTilesHtml(day)}
-    </section>` : `<section class="start"><h2>Start studying</h2><div class="list"><p class="empty">${icon('book')}Add a course in Settings to start your first session.</p></div></section>`;
-  }
 
   const todaySessions = state.sessions.filter((s) => dateKey(s.start) === today).sort((a, b) => b.start - a.start);
   const flameSize = 1 + Math.min(prog.streak, 30) / 60;
@@ -1707,7 +1699,7 @@ function renderToday() {
     </button>
     <div class="legend">${legend}</div>
     <p class="nudge">${icon(nIcon)}${nText}</p>
-    ${start}
+    ${setup}
     <section class="streak${prog.todayCounts ? ' lit' : ''}">
       <div class="st-top">
         <div class="flame">${flameSvg(prog.todayCounts, flameSize)}${prog.todayCounts ? '<span class="sparks"><i></i><i></i><i></i></span>' : ''}</div>
@@ -1721,7 +1713,7 @@ function renderToday() {
     </section>
     <section class="group">
       <h2>Today’s sessions</h2>
-      <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : `<p class="empty">${icon('book')}Nothing yet. Your first session will show up here.</p>`}</div>
+      <div class="list">${todaySessions.length ? todaySessions.map(sessionRow).join('') : `<p class="empty">${icon('book')}Nothing yet. Tap the play button below to start.</p>`}</div>
       <button class="text-btn" data-action="add-session">Add a session by hand</button>
     </section>`;
 }
@@ -2277,16 +2269,32 @@ function renderOrb() {
   const orb = $('.go-orb', btn);
   const t = state.timer;
   btn.classList.toggle('running', !!t);
-  btn.classList.toggle('paused', !!t && !t.runStart);
+  btn.classList.toggle('paused', !!t && !t.runStart && !t.waiting);
+  btn.classList.toggle('waiting', !!t && !!t.waiting);
   if (t) {
     const c = courseOf(t.courseId);
     btn.style.setProperty('--c', c.color);
     btn.setAttribute('aria-label', `Open timer, ${c.name}`);
-    if (!$('.orb-clock', orb)) orb.innerHTML = '<span class="orb-clock" data-live="clock"></span>';
+    if (!$('.orb-clock', orb)) {
+      orb.innerHTML = `<svg class="orb-ring" viewBox="0 0 52 52" aria-hidden="true"><circle class="or-track" cx="26" cy="26" r="23"/><circle class="or-fill" cx="26" cy="26" r="23" pathLength="100" stroke-dasharray="0 100"/></svg><span class="orb-clock" data-live="clock"></span>`;
+    }
+    updateOrbRing();
   } else {
     btn.setAttribute('aria-label', 'Start a session');
-    if (!orb.querySelector('.ic')) orb.innerHTML = icon('play');
+    if (!$('.orb-play', orb)) {
+      orb.innerHTML = `<svg class="orb-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 5.1c-1-.6-2.1.1-2.1 1.2v11.4c0 1.1 1.1 1.8 2.1 1.2l9.6-5.7c.9-.6.9-1.9 0-2.4z"/></svg>`;
+    }
   }
+}
+
+// Ring on the launch button: a seconds sweep in free mode, the current block otherwise
+function updateOrbRing() {
+  const t = state.timer;
+  const fill = $('#tab-start .or-fill');
+  if (!t || !fill) return;
+  const d = timerDisplay(t, Date.now());
+  const p = t.mode === 'free' ? ((Math.floor(d.studied / 1000) % 60) + 1) / 60 : d.frac;
+  fill.setAttribute('stroke-dasharray', `${(Math.min(1, p) * 100).toFixed(2)} 100`);
 }
 
 function renderTimer() {
@@ -2321,6 +2329,7 @@ function updateLive() {
   const now = Date.now();
   const d = timerDisplay(t, now);
   $$('[data-live="clock"]').forEach((e) => setClock(e, d.clock));
+  updateOrbRing();
   const studied = $('[data-live="studied"]');
   if (studied) studied.textContent = `${fmtDur(d.studied / 1000)} studied this session`;
   if (!ui.timerOpen) return;
@@ -2693,6 +2702,10 @@ const actions = {
     if (detail) detail.innerHTML = modeDetail(el.dataset.mode);
   },
   quick() {
+    const b = $('#tab-start');
+    b.classList.remove('tapped');
+    void b.offsetWidth;
+    b.classList.add('tapped');
     if (state.timer) { ui.timerOpen = true; renderTimer(); revealRing($('#timer-sheet svg.ring'), 200); return; }
     openQuickStart();
   },
